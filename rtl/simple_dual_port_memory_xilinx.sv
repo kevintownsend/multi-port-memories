@@ -11,6 +11,8 @@ module simple_dual_port_memory_xilinx #(
   output logic [WIDTH-1:0]         q
 );
 
+  logic [WIDTH-1:0] ram_q;
+
   /* verilator lint_off PINCONNECTEMPTY */
   xpm_memory_sdpram #(
     .ADDR_WIDTH_A($clog2(DEPTH)),   // DECIMAL
@@ -41,11 +43,11 @@ module simple_dual_port_memory_xilinx #(
     .USE_MEM_INIT_MMI(0),           // DECIMAL
     .WAKEUP_TIME("disable_sleep"),  // String
     .WRITE_DATA_WIDTH_A(WIDTH),     // DECIMAL
-    .WRITE_MODE_B(WRITE_FIRST ? "write_first" : "read_first"), // String
+    .WRITE_MODE_B("read_first"),    // String
     .WRITE_PROTECT(1)               // DECIMAL
   ) xpm_memory_sdpram_inst (
     .dbiterrb(),                     // 1-bit output: Status signal to indicate double bit error occurrence on the data output of port B.
-    .doutb(q),  // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
+    .doutb(ram_q),  // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
     .sbiterrb(),                     // 1-bit output: Status signal to indicate single bit error occurrence on the data output of port B.
     .addra(addr_d),  // ADDR_WIDTH_A-bit input: Address for port A write operations.
     .addrb(addr_q),  // ADDR_WIDTH_B-bit input: Address for port B read operations.
@@ -78,5 +80,25 @@ module simple_dual_port_memory_xilinx #(
 
   );
   /* verilator lint_on PINCONNECTEMPTY */
+
+  // In write-first mode, a simple dual-port block RAM returns invalid data when both ports use the same
+  // address. The RAM is therefore always read-first, and WRITE_FIRST adds a bypass for that case.
+  if (WRITE_FIRST) begin : gen_bypass
+    logic addr_eq;
+    logic [WIDTH-1:0] d_buffered;
+    always_ff @(posedge clk) begin
+      addr_eq <= en && (addr_d == addr_q);
+      d_buffered <= d;
+    end
+    always_comb begin
+      if (addr_eq) begin
+        q = d_buffered;
+      end else begin
+        q = ram_q;
+      end
+    end
+  end else begin : gen_no_bypass
+    assign q = ram_q;
+  end
 
 endmodule

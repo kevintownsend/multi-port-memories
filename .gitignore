@@ -32,6 +32,7 @@ fusesoc.conf
 *.xpr
 syn/out/
 .Xil/
+vivado_featurestore.json
 *.jou
 *.str
 *.dcp
