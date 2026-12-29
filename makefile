@@ -23,6 +23,14 @@ YOSYS_TOPS := \
 	lvt_memory_pipelined \
 	xor_asymmetric_memory
 
+# These modules default to 32 ports, which takes Yosys up to 10 minutes each.
+# The check only needs a representative size.
+YOSYS_PORTS ?= 8
+YOSYS_PORTS_TOPS := \
+	xor_bram_memory_pipelined \
+	lvt_memory \
+	lvt_memory_pipelined
+
 RTL_SRCS := $(wildcard rtl/*.sv)
 PYTEST ?= $(if $(wildcard .venv/bin/pytest),.venv/bin/pytest,pytest)
 VIVADO ?= $(if $(XILINX_VIVADO),$(XILINX_VIVADO)/bin/vivado,vivado)
@@ -84,8 +92,12 @@ synth_yosys:
 	mkdir -p build
 	$(SV2V) $$(cat rtl/mpm.f) > build/mpm_v2k.v
 	@for top in $(YOSYS_TOPS); do \
-		echo "=== Yosys synth_xilinx: $$top ==="; \
-		$(YOSYS) -q -p "read_verilog build/mpm_v2k.v; hierarchy -check -top $$top; proc; synth_xilinx -top $$top; select -assert-none t:\$$dlatch*" || exit 1; \
+		case " $(YOSYS_PORTS_TOPS) " in \
+			*" $$top "*) chparam="chparam -set PORTS $(YOSYS_PORTS) $$top;" ;; \
+			*) chparam="" ;; \
+		esac; \
+		echo "=== Yosys synth_xilinx: $$top $${chparam:+(PORTS=$(YOSYS_PORTS)) }==="; \
+		$(YOSYS) -q -p "read_verilog build/mpm_v2k.v; $$chparam hierarchy -check -top $$top; proc; synth_xilinx; select -assert-none t:\$$dlatch*" || exit 1; \
 	done
 
 synth:

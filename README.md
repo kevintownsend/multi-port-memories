@@ -111,7 +111,7 @@ make clean
 
 ### Open-Source Synthesis (`sv2v` + `yosys`)
 
-Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2001 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 7 top-level RTL modules:
+Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2001 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 7 top-level RTL modules. Modules that default to 32 ports are checked at 8 to keep this fast; set `YOSYS_PORTS` to change it:
 
 ```sh
 make synth_yosys
