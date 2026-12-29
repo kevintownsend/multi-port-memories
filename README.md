@@ -42,7 +42,7 @@ All multi-port top-level modules share the uniform port interface:
 - `en[PORTS-1:0]`: Per-port write enable
 - `q[PORTS-1:0]`: Per-port read data (`WIDTH` bits)
 
-All top-level modules are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`).
+All top-level modules are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
 
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
