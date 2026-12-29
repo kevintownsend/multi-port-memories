@@ -62,7 +62,7 @@ calculator((F, W, R) => {
     table: h + "</tbody>",
     total: `<strong>${plural(n, "bank")}</strong>. An XOR memory with these ports needs ${xorBanks(F, W, R)}` +
       (W + R ? `, and an LVT memory with ${all} full ports needs ${lvtBanks(all, 0, 0)}. ` : ". ") +
-      (bits ? `The table stores ${plural(bits, "bit")} per address.` : "With one writer there is nothing to choose between, so you need no table.") +
+      (n === 1 && bits ? "A single true dual-port bank already serves both ports, so you need no table." : bits ? `The table stores ${plural(bits, "bit")} per address.` : "With one writer there is nothing to choose between, so you need no table.") +
       (F > 1 ? " Numbers that appear twice are one bank shared by two full ports." : ""),
   };
 });
