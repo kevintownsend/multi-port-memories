@@ -18,7 +18,7 @@ The architectures were introduced in:
 
 ![Generalized bidirectional multi-port XOR memory architecture with 2 full ports, 2 write-only ports, and 2 read-only ports](doc/xor_architecture.png)
 
-*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) module supporting any `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` mix with at least one port of each type.*
+*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) and [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) modules supporting any `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` mix with at least one port of each type. With `F` full, `W` write-only, and `R` read-only ports, the LVT version uses `F(F - 1)/2 + FW + R(F + W)` data BRAMs: `13` for the configuration shown.*
 
 - **Vivado Synthesis Summary from the Manuscript** (`WIDTH = 32`, `DEPTH = 1024`, targeting an AMD Virtex UltraScale+ HBM VU47P-3; 16- and 32-port designs wrapped with serialized I/O in [`syn/`](syn/)):
 
@@ -44,7 +44,7 @@ All symmetric multi-port modules share a uniform port interface:
 
 They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
 
-`xor_asymmetric_memory` replaces `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1, and has separate `full_*`, `write_*`, and `read_*` ports.
+`xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1, and have separate `full_*`, `write_*`, and `read_*` ports.
 
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
@@ -54,6 +54,7 @@ They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults
 | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `simple_distributed_ram` | 0 cycles (comb.) | Synchronous write, combinational read |
 | [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `simple_distributed_ram` | 2 cycles | Pipelined read/write path; [writes take an extra cycle](#read-and-write-rules) |
 | [`lvt_memory`](rtl/lvt_memory.sv) | `dual_port_memory` + `xor_distributed_memory` | 1 cycle | XOR-based LVT index with BRAM bank storage |
+| [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
 | [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `dual_port_memory` + `xor_distributed_memory_pipelined` | 2 cycles | Pipelined LVT + registered bank outputs; [writes take an extra cycle](#read-and-write-rules) |
 
 ### Read and Write Rules
@@ -128,7 +129,7 @@ make clean
 
 ### Open-Source Synthesis (`sv2v` + `yosys`)
 
-Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 7 top-level RTL modules:
+Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 8 top-level RTL modules:
 
 ```sh
 make synth_yosys

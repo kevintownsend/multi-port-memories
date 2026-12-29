@@ -40,7 +40,7 @@ module traffic_checker #(
     lvt_memory #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
   end else if (DUT == "lvt_memory_pipelined") begin : gen_dut
     lvt_memory_pipelined #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
-  end else if (DUT == "xor_asymmetric_memory") begin : gen_dut
+  end else if (DUT == "xor_asymmetric_memory" || DUT == "lvt_asymmetric_memory") begin : gen_dut
     logic [ADDR_W-1:0] full_addr[FULL_PORTS-1:0];
     logic [WIDTH-1:0]  full_d[FULL_PORTS-1:0];
     logic              full_en[FULL_PORTS-1:0];
@@ -70,14 +70,24 @@ module traffic_checker #(
       end
     end
 
-    xor_asymmetric_memory #(
-      .WIDTH(WIDTH),
-      .DEPTH(DEPTH),
-      .FULL_PORTS(FULL_PORTS),
-      .WRITE_PORTS(WRITE_PORTS),
-      .READ_PORTS(READ_PORTS),
-      .USE_XPM(USE_XPM)
-    ) dut (.*);
+    if (DUT == "xor_asymmetric_memory") begin : gen_type
+      xor_asymmetric_memory #(
+        .WIDTH(WIDTH),
+        .DEPTH(DEPTH),
+        .FULL_PORTS(FULL_PORTS),
+        .WRITE_PORTS(WRITE_PORTS),
+        .READ_PORTS(READ_PORTS),
+        .USE_XPM(USE_XPM)
+      ) dut (.*);
+    end else begin : gen_type
+      lvt_asymmetric_memory #(
+        .WIDTH(WIDTH),
+        .DEPTH(DEPTH),
+        .FULL_PORTS(FULL_PORTS),
+        .WRITE_PORTS(WRITE_PORTS),
+        .READ_PORTS(READ_PORTS)
+      ) dut (.*);
+    end
   end else begin : gen_dut
     $error("Unknown DUT");
   end
