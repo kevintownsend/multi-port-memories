@@ -1,6 +1,7 @@
 TBS := \
 	lvt_memory_tb \
 	lvt_memory_pipelined_tb \
+	lvt_asymmetric_memory_tb \
 	simple_dual_port_memory_wrapper_tb \
 	xor_memory_tb \
 	xor_distributed_memory_tb \
@@ -21,6 +22,7 @@ YOSYS_TOPS := \
 	xor_distributed_memory_pipelined \
 	lvt_memory \
 	lvt_memory_pipelined \
+	lvt_asymmetric_memory \
 	xor_asymmetric_memory
 
 RTL_SRCS := $(wildcard rtl/*.sv)
