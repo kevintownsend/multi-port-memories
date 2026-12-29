@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-port memories for FPGAs</title>
+<meta name="description" content="Four ways to build an FPGA memory with more than two ports: banking, multi-pumping, live value tables and XOR, with a calculator that compares what they cost.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html" aria-current="page">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html">Banking</a> <a href="multipumping.html">Multi-pumping</a> <a href="lvt.html">Live value table</a> <a href="xor.html">XOR</a></nav></header>
+<main>
+<h1>When two ports are not enough</h1>
+<p class="lead">An FPGA block RAM has two ports. Here are four ways to build a memory with more, and what each one costs.</p>
+
+<h2>Who needs more?</h2>
+<p>A block RAM can do two things per clock cycle, one on each port. That is plenty for a buffer between two blocks, but not when several parts of a design share the same data:</p>
+<ul>
+  <li>A processor that runs two instructions per cycle reads up to four registers and writes up to two.</li>
+  <li>Four compute units that work on one shared table need four ports, and each one has to read and write.</li>
+</ul>
+<p>You can build a small memory from registers, which any number of ports can reach. That gets expensive quickly: 1,024 words of 32 bits take 32,768 registers, and every reader needs a 1,024-to-1 multiplexer for each of the 32 bits. One block RAM holds all of it.</p>
+
+<h2>Writing is the hard part</h2>
+<p>Extra <em>readers</em> are easy: give each one its own copy of the memory, and send every write to all the copies. Extra <em>writers</em> are harder. If each one updates its own copy, the copies disagree, and a reader has to find out which value is newest.</p>
+<p>Say writer 0 writes A to address 1, and later writer 1 overwrites it with C. Here is how a reader finds C in each design:</p>
+
+<ul class="methods">
+  <li>
+    <h3><a href="banking.html">Banking</a></h3>
+    <div class="find" aria-hidden="true"><span>Even bank<b class="none">–</b></span><span>Odd bank<b class="a1 pick">C</b></span><i>→</i><i>C</i></div>
+    <p>Split one copy into banks by address. Address 1 is odd, so it is always in the odd bank.</p>
+    <p><strong>The catch:</strong> ports that need the same bank at the same time have to wait.</p>
+  </li>
+  <li>
+    <h3><a href="multipumping.html">Multi-pumping</a></h3>
+    <div class="find" aria-hidden="true"><span>2× clock<b class="stale"><svg width="46" height="20" viewBox="0 0 46 20"><path class="wave" d="M1 18V2h11v16h11V2h11v16h11"/></svg></b></span><span>Only copy<b class="a1 pick">C</b></span><i>→</i><i>C</i></div>
+    <p>Keep one copy, so there is nothing to choose between. Run it twice as fast as your logic, and its two ports can serve two readers and then two writers in every cycle.</p>
+    <p><strong>The catch:</strong> your logic can run at no more than half the memory’s top speed.</p>
+  </li>
+  <li>
+    <h3><a href="lvt.html">Live value table</a></h3>
+    <div class="find" aria-hidden="true"><span>Table<b class="a1">W1</b></span><span>W0’s copy<b class="stale">A</b></span><span>W1’s copy<b class="a1 pick">C</b></span><i>→</i><i>C</i></div>
+    <p>Give each writer its own copies, and keep a small table of who wrote last. It says writer 1, so the reader skips the old A.</p>
+    <p><strong>The catch:</strong> several copies of the data, plus logic for the table.</p>
+  </li>
+  <li>
+    <h3><a href="xor.html">XOR</a></h3>
+    <div class="find" aria-hidden="true"><span>W0’s bank<b class="a0 pick">A</b></span><i>⊕</i><span>W1’s bank<b class="a1 pick">6</b></span><i>→</i><i>C</i></div>
+    <p>Give each writer its own banks, and store every value XORed with what the other writers hold. Writer 1 stored C ⊕ A, which is 6, so XORing the banks cancels the A.</p>
+    <p><strong>The catch:</strong> even more copies than a live value table.</p>
+  </li>
+</ul>
+
+<p>Each page steps through this same example one cycle at a time.</p>
+
+<h2>What would your ports cost?</h2>
+<p>That depends on what each port does. A <strong>full port</strong> can read and write. A <strong>write-only</strong> or <strong>read-only</strong> port does just one of the two, which is often cheaper.</p>
+<p>Choose your ports and compare. Each square is enough block RAM to hold all your data once.</p>
+
+<figure id="calc" aria-label="Cost calculator">
+  <div class="calc-in">
+    <label>Full <output id="Fo"></output><input type="range" id="F" min="0" max="6" value="0"></label>
+    <label>Write-only <output id="Wo"></output><input type="range" id="W" min="0" max="4" value="2"></label>
+    <label>Read-only <output id="Ro"></output><input type="range" id="R" min="0" max="4" value="4"></label>
+  </div>
+  <div class="presets">Try <button type="button" data-p="0,2,4">Processor: 2 write, 4 read</button> <button type="button" data-p="4,0,0">Shared table: 4 full</button> <button type="button" data-p="2,2,2">2 full, 2 write, 2 read</button></div>
+  <ul class="costs" id="grid"></ul>
+  <p id="total" class="total" aria-live="polite"></p>
+  <figcaption>Copies come from each design’s formula. The collision rate assumes that every port uses a random address in every cycle, and that each bank can handle two accesses at once.</figcaption>
+  <noscript>This calculator needs JavaScript.</noscript>
+</figure>
+
+<h2>Which one should you use?</h2>
+<p>Ask these questions in order:</p>
+<ol>
+  <li><strong>Can a port wait now and then?</strong> Use <a href="banking.html">banking</a>. It keeps one copy of the data, however many ports you have.</li>
+  <li><strong>Does your logic run at less than half the block RAM’s top speed?</strong> Use <a href="multipumping.html">multi-pumping</a>. It gives every block RAM port at least two turns per cycle.</li>
+  <li><strong>Neither?</strong> A <a href="lvt.html">live value table</a> suits wide, shallow memories, and designs short on block RAM. <a href="xor.html">XOR</a> suits deep memories, in designs with block RAM to spare.</li>
+</ol>
+<p>You can also combine them. <a href="multipumping.html">Pumping the banks of a live value table</a> at 2× takes eight full ports from 28 copies to 6.</p>
+
+<h2>Code and sources</h2>
+<p>Two projects have these designs in SystemVerilog. <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> has LVT and XOR memories, each in two versions: one with full ports only, and one that mixes all three port types. <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> has four banked memories. Neither has a multi-pumped memory yet. Each page lists the papers behind its design.</p>
+<ul class="refs">
+  <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Describes the XOR memories in xor-lvt-mpm, and its LVT with full ports.</li>
+  <li>T. Verbeure, <a href="https://tomverbeure.github.io/2019/08/03/Multiport-Memories.html">Building Multiport Memories with Block RAMs</a>, 2019. Another introduction to these methods, with an XOR memory in SpinalHDL.</li>
+  <li>C. E. LaForest, <a href="https://fpgacpu.ca/multiport/index.html">Multi-Ported Memories for FPGAs (and ASICs too)</a>. An annotated list of research papers.</li>
+</ul>
+</main>
+<script src="common.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

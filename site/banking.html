@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banking: multi-port memory for FPGAs</title>
+<meta name="description" content="How splitting a memory into banks serves many ports without extra copies, with a step-through example and a conflict calculator.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html" aria-current="page">Banking</a> <a href="multipumping.html">Multi-pumping</a> <a href="lvt.html">Live value table</a> <a href="xor.html">XOR</a></nav></header>
+<main>
+<h1>Banking</h1>
+<p class="lead">Split the memory into slices, and let ports work at the same time as long as they need different slices.</p>
+
+<h2>The problem: copies are expensive</h2>
+<p>The <a href="lvt.html">live value table</a> and <a href="xor.html">XOR</a> designs serve more ports by keeping extra copies of the data. For a big memory, that can be more block RAM than you have.</p>
+<p>But a big memory is already built from many block RAMs, and each one has its own ports. Banking puts those ports to use. Every address belongs to exactly one bank, and the low address bits usually say which: with two banks, even addresses go in one and odd addresses in the other.</p>
+<p>There is only ever one copy of the data. The catch is that <strong>two ports may want the same bank</strong>, and then one of them has to wait.</p>
+
+<h2>Step through it</h2>
+<p>This is the same sequence as on the other pages: two writers, two readers, four addresses. Color shows who wrote a value. A solid outline marks a value being read, and a dashed one marks a value being replaced.</p>
+
+<figure id="stepper" aria-label="Step-through example">
+  <div class="step-head">
+    <div><span id="cycle" class="cycle"></span><p id="say" aria-live="polite"></p></div>
+    <div class="controls">
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button" class="primary">Next cycle</button>
+    </div>
+  </div>
+  <div class="scroll"><table class="mem" id="mem"></table></div>
+  <div class="outs" id="outs"></div>
+  <noscript>This example needs JavaScript.</noscript>
+</figure>
+
+<p>The answers match the other designs, but the sequence took seven cycles instead of six. Here the readers wanted the very same address, so a smarter design could do one read and share it. Addresses 1 and 3 would clash too, and there sharing would not help.</p>
+
+<h2>How often do ports collide?</h2>
+<p>There is no bank formula to work out here, because the number of banks is up to you. What matters is how often ports have to wait. If addresses are random, this is the birthday problem, and conflicts are more common than most people expect.</p>
+<p>Choose how many accesses arrive in each cycle, and how many each bank can handle. A true dual-port block RAM can handle any two.</p>
+
+<figure id="calc" aria-label="Conflict calculator">
+  <div class="calc-in two">
+    <label>Accesses per cycle <output id="no"></output><input type="range" id="n" min="2" max="16" value="4"></label>
+    <fieldset><legend>Each bank handles</legend><label><input type="radio" name="k" value="1"> 1 access</label> <label><input type="radio" name="k" value="2" checked> 2 accesses</label></fieldset>
+  </div>
+  <div class="scroll"><table class="data odds" id="odds"></table></div>
+  <figcaption>Assumes random, evenly spread addresses, and that every port waits until the busiest bank is done.</figcaption>
+</figure>
+
+<p>With one access per bank and <var>n</var> accesses to <var>B</var> banks, the chance that nobody waits is:</p>
+<p class="formula"><var>B</var>/<var>B</var> · (<var>B</var> − 1)/<var>B</var> · … · (<var>B</var> − <var>n</var> + 1)/<var>B</var></p>
+<p>The first access can go anywhere, the second has to avoid one bank, the third has to avoid two, and so on.</p>
+
+<h3>Real addresses are not random</h3>
+<p>The pattern often matters more than the number of banks:</p>
+<ul>
+  <li><strong>Best case:</strong> ports read consecutive addresses, such as 8, 9, 10 and 11. With at least as many banks as ports, they never collide.</li>
+  <li><strong>Worst case:</strong> addresses are a multiple of the bank count apart, such as one column of a matrix. Every access lands in the same bank.</li>
+</ul>
+<p>If your pattern is fixed, choose the bank bits so that it avoids conflicts. If it is not, mixing higher address bits into the bank number can break up bad patterns.</p>
+
+<h2>What it costs</h2>
+<p><strong>Waiting.</strong> The logic around the memory has to cope with answers that sometimes come late. Repeating the cycle for everyone is simple but slow. Queues at each port or bank let the other ports keep going, at the cost of extra logic and a delay that varies. If requests can overtake each other, you also have to put the answers back in order.</p>
+<p><strong>Routing.</strong> Every port must reach every bank, so each bank needs a multiplexer over the ports, and each port needs one over the banks. This crossbar grows with ports times banks, and can limit the clock speed. An omega network sends requests through a few columns of two-way switches instead. That takes less logic, but ports have to wait for their turn at each bank.</p>
+<p><strong>Almost no extra block RAM.</strong> Compare how many copies of the data each design keeps:</p>
+<div class="scroll"><table class="data">
+  <caption>Copies of the data for 8 full ports, from the formulas. Banks need to be big enough to fill their block RAMs for this to hold.</caption>
+  <thead><tr><th scope="col">Banking</th><th scope="col"><a href="multipumping.html">Pumped 4×</a></th><th scope="col"><a href="lvt.html">LVT</a></th><th scope="col"><a href="xor.html">XOR</a></th></tr></thead>
+  <tbody><tr><td>1</td><td>1</td><td>28</td><td>64</td></tr></tbody>
+</table></div>
+
+<h3>Four designs with queues, measured</h3>
+<p>The <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> project has four banked memories. They use a crossbar or an omega network, with either 8 single-port banks or 4 dual-port banks:</p>
+<div class="scroll"><table class="data">
+  <caption>8 ports, 64 bits × 4096 words. The share of reads served is simulated, with every port asking for a random address in every cycle. The rest is Vivado synthesis for an Artix-7 200T, where all four met a 250 MHz clock.</caption>
+  <thead><tr><th scope="col">Design</th><th scope="col">Reads served</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><a href="https://github.com/kevintownsend/banked-mpm/blob/main/rtl/dp_fully_connected_multi_port_memory.sv">Crossbar, dual-port banks</a></th><td>98%</td><td>8</td><td>7,197</td></tr>
+    <tr><th scope="row"><a href="https://github.com/kevintownsend/banked-mpm/blob/main/rtl/fully_connected_multi_port_memory.sv">Crossbar, single-port banks</a></th><td>96%</td><td>8</td><td>13,219</td></tr>
+    <tr><th scope="row"><a href="https://github.com/kevintownsend/banked-mpm/blob/main/rtl/dp_omega_multi_port_memory.sv">Omega, dual-port banks</a></th><td>93%</td><td>20</td><td>4,496</td></tr>
+    <tr><th scope="row"><a href="https://github.com/kevintownsend/banked-mpm/blob/main/rtl/omega_multi_port_memory.sv">Omega, single-port banks</a></th><td>83%</td><td>20</td><td>5,690</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><strong>Queues make the difference.</strong> If everyone waited, 8 accesses to 8 single-port banks would take 2.6 cycles on average (try it in the calculator above). That is less than 40% of the peak rate. With queues, the crossbar reaches 96%.</li>
+  <li><strong>Dual-port banks save both logic and waiting.</strong> The ports split into two groups of four, and each group needs only a half-size network.</li>
+  <li><strong>The omega network needs less logic, but serves less.</strong> It gives each port a turn at each bank in a fixed rotation. A port that keeps going back to one bank gets 1 turn in 8, or 1 in 4 with dual-port banks, even if nobody else wants that bank. The crossbars serve that pattern in full.</li>
+  <li><strong>The data itself fills 8 block RAMs.</strong> The omega designs’ queues take the other 12, which matters less as the memory grows. By the formulas on their pages, an <a href="lvt.html">LVT</a> would need 224 block RAMs for this memory, and <a href="xor.html">XOR</a> 512.</li>
+</ul>
+
+<h2>When two ports use the same address</h2>
+<p>The same address always means the same bank, so the bank decides:</p>
+<dl>
+  <dt>One writes while another reads</dt><dd>If the bank does both at once, the reader gets the old value, as long as the block RAM is in read-first mode. If one of them waits, the order they are served in decides.</dd>
+  <dt>Two write it in the same cycle</dt><dd>If the bank does one write at a time, this is safe: one goes first, and the later one wins. That is an advantage over the other designs. If the bank does two writes at once, it still has to be prevented.</dd>
+</dl>
+<p class="note"><strong>With queues, other ports may not see a write yet.</strong> A request can sit in its queue while a later one from another port goes ahead. So a read can return the old value many cycles after another port wrote the new one, and two writes from different cycles can still meet at a dual-port bank. In the designs above, a port’s own requests to an address do stay in order. So before handing data over, the writer can read it back: once that answer arrives, every port will see the new value.</p>
+
+<h2>When to use it</h2>
+<ul>
+  <li><strong>Good fit:</strong> large memories, many ports, and access patterns that spread out well or that you control.</li>
+  <li><strong>Look elsewhere:</strong> logic that needs every answer on time, such as a simple processor’s register file, or patterns that keep hitting one bank.</li>
+</ul>
+
+<h2>Code and sources</h2>
+<p>The <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> project has the four measured designs in SystemVerilog. The number of ports must be a power of two, and at least four with dual-port banks. The example at the top of this page is simpler, and has no queues.</p>
+<ul class="refs">
+  <li>K. R. Townsend, O. G. Attia, P. H. Jones and J. Zambreno, <a href="https://doi.org/10.1155/2015/826283">A Scalable Unsegmented Multiport Memory for FPGA-Based Systems</a>, International Journal of Reconfigurable Computing, 2015. Combines banks with interconnect networks, buffering and reordering, for up to 256 ports. The two measured designs with single-port banks started here.</li>
+  <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Describes banking alongside replication and multi-pumping.</li>
+</ul>
+</main>
+<script src="common.js"></script>
+<script src="banking.js"></script>
+</body>
+</html>

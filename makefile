@@ -81,8 +81,8 @@ $(foreach tb,$(TBS),$(eval $(call TB_RULES,$(tb))))
 
 $(SIM_DIR)/random_traffic_tb/Vrandom_traffic_tb: tb/traffic_checker.sv
 
-# Tests USE_XPM=1 in Vivado's simulator, because Verilator has no XPM library. The simulator exits with
-# 0 even when a test fails, so the last command checks its log.
+# Tests every memory in Vivado's simulator, with USE_XPM=1 where it is an option, because Verilator has no
+# XPM library. The simulator exits with 0 even when a test fails, so the last command checks its log.
 sim_xpm:
 	mkdir -p build/sim_xpm
 	cd build/sim_xpm && \

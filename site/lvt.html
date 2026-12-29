@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><a href="https://github.com/kevintownsend/xor-lvt-mpm">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="multipumping.html">Multi-pumping</a> <a href="lvt.html" aria-current="page">Live value table</a> <a href="xor.html">XOR</a></nav></header>
+<header class="top"><a href="index.html">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html">Banking</a> <a href="multipumping.html">Multi-pumping</a> <a href="lvt.html" aria-current="page">Live value table</a> <a href="xor.html">XOR</a></nav></header>
 <main>
 <h1>Live value table</h1>
 <p class="lead">Give every writer its own copy of the memory, and keep a small table that remembers whose copy is newest.</p>
@@ -90,7 +90,7 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p><a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_memory.sv"><code>lvt_memory.sv</code></a> is a SystemVerilog LVT memory where every port is a full port. The mixed-port version, <code>lvt_asymmetric_memory</code>, will be linked here once it is released.</p>
+<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_memory.sv"><code>lvt_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_asymmetric_memory.sv"><code>lvt_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
 <ul class="refs">
   <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Introduced the live value table.</li>
   <li>J. Choi et al., <a href="https://doi.org/10.1109/FCCM.2012.13">Impact of Cache Architecture and Interface on Performance and Area of FPGA-Based Processor/Parallel-Accelerator Systems</a>, FCCM 2012. Shared one true dual-port bank between each pair of full ports.</li>

@@ -56,3 +56,20 @@ h3{font-size:1.15rem;margin:32px 0 8px}
 .rd0,.rd1{fill:none;stroke:var(--soft);stroke-width:1.5}.wr0{fill:var(--w0b);stroke:var(--w0)}.wr1{fill:var(--w1b);stroke:var(--w1)}
 figcaption{font-size:15px;color:var(--soft);margin-top:10px}
 @media(max-width:600px){.data{font-size:15px}.data th,.data td{padding-right:14px}.calc-in.four{grid-template-columns:1fr 1fr}.grid td.slot{width:72px}}
+.calc-in.two{grid-template-columns:1fr 1fr}fieldset{border:0;margin:0;padding:0;font-size:15px}legend{padding:0}fieldset label{margin-right:14px}input[type=radio]{accent-color:var(--tdp);width:18px;height:18px;vertical-align:-3px}
+.odds{width:100%;margin-top:12px}.odds td:nth-child(2){width:55%;white-space:nowrap}
+.bar{display:inline-block;width:65%;height:14px;margin-right:8px;background:var(--bg);border-radius:3px;vertical-align:-2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--tdp)}
+@media(max-width:600px){.calc-in.two{grid-template-columns:1fr}.bar{width:50%}}
+h1{text-wrap:balance}.methods,.costs{list-style:none;padding:0;max-width:none}
+.methods{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}.methods li{margin:0;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.methods h3{margin:0 0 10px}.methods p{margin:12px 0 0;font-size:16px;line-height:1.5}
+.find{display:flex;gap:8px;align-items:flex-end}.find span{flex:0 1 76px;min-width:0;font-size:14px;color:var(--soft);text-align:center;white-space:nowrap}
+.find b,.find i{display:grid;place-items:center;height:40px;font:15px ui-monospace,"SF Mono",Menlo,Consolas,monospace}.find b{border-radius:4px;border:2px solid transparent}
+.find i{font-size:19px}.find .pick{border:3px solid var(--ink);font-weight:700}.find .none{border:1px dashed var(--soft)}
+.costs{margin:0}.costs li{display:grid;grid-template-columns:150px 1fr;gap:4px 24px;margin:0;padding:14px 0;border-top:1px solid var(--line)}
+.costs strong{display:block;font-size:1.2em}.costs p{margin:6px 0 0;font-size:15px;line-height:1.5;color:var(--soft)}
+.copies{display:flex;flex-wrap:wrap;gap:3px;padding-top:7px}.copies i{width:14px;height:14px;border-radius:3px;background:var(--tdp)}
+.copies .cut{border-radius:0;background:linear-gradient(var(--tdp) 0 0) 0 0/6px 6px space}
+.costs+.total{max-width:none;min-height:4em;margin-top:0;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){.methods,.costs li{grid-template-columns:1fr}}
+@media(max-width:360px){.find{gap:6px}.find span{font-size:13px}}

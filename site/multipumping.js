@@ -33,41 +33,8 @@ stepper([
   };
 });
 
-// Put the ports into groups of up to M that take turns. Only the banks are pumped; each sees a group as one port.
-// Returns the grouping with the fewest banks, then the one that does all reads before any write, then the fewest full groups.
-function plan(F, W, R, M) {
-  let best = null;
-  for (let w = 0; w <= Math.ceil(W / M); w++) {
-    for (let r = 0; r <= Math.ceil(R / M); r++) {
-      const wo = Math.min(W, w * M), ro = Math.min(R, r * M);
-      const f = Math.ceil((F + W - wo + R - ro) / M);
-      if (!(f + w) || !(f + r)) continue;
-      const names = (kind, from, to) => Array.from({ length: to - from }, (_, i) => `${kind} ${from + i}`);
-      const mixed = [...names("Read", ro, R), ...names("Full", 0, F), ...names("Write", wo, W)];
-      const rows = [
-        ...fill("Full", f, mixed), ...fill("Write-only", w, names("Write", 0, wo)), ...fill("Read-only", r, names("Read", 0, ro)),
-      ];
-      const stepsWithout = (kind) => rows.flatMap((x) => x.slots.flatMap((s, i) => (s && !s.startsWith(kind) ? [i] : [])));
-      // The last turn with a read must not come after the first turn with a write.
-      const ordered = Math.max(-1, ...stepsWithout("Write")) <= Math.min(M, ...stepsWithout("Read"));
-      const p = { rows, banks: lvtBanks(f, w, r), table: f + w > 1, ordered, f, w, r };
-      const key = (x) => [x.banks, x.ordered ? 0 : 1, x.f];
-      const diff = best ? key(p).map((v, i) => v - key(best)[i]).find((d) => d) : -1;
-      if (diff < 0) best = p;
-    }
-  }
-  return best;
-
-  // Hand out turns one at a time, so that earlier names in the list go first.
-  function fill(type, count, list) {
-    return Array.from({ length: count }, (_, i) => ({
-      type, slots: Array.from({ length: M }, (_, m) => list[m * count + i] || ""),
-    }));
-  }
-}
-
 calculator((F, W, R) => {
-  const M = +$("M").value, p = plan(F, W, R, M), plain = lvtBanks(F, W, R);
+  const M = +$("M").value, p = pumpPlan(F, W, R, M), plain = lvtBanks(F, W, R);
   let h = "<thead><tr><th>Group</th>";
   for (let m = 1; m <= M; m++) h += `<th scope="col">Turn ${m}</th>`;
   h += "</tr></thead><tbody>";
