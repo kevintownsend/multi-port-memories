@@ -1,7 +1,7 @@
 module lvt_memory_pipelined #(
   parameter WIDTH = 32,
   parameter DEPTH = 1024,
-  parameter PORTS = 32
+  parameter PORTS = 8
 ) (
   input  logic                     clk,
   input  logic [$clog2(DEPTH)-1:0] addr[PORTS-1:0],

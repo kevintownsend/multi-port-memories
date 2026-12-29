@@ -1,7 +1,7 @@
 module xor_bram_memory_pipelined #(
   parameter WIDTH = 32,
   parameter DEPTH = 1024,
-  parameter PORTS = 32,
+  parameter PORTS = 8,
   parameter bit USE_XPM = 0
 ) (
   input  logic                     clk,
