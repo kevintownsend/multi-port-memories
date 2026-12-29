@@ -1,16 +1,18 @@
-# mpm
+# XOR and LVT Multi-Port Memory (`xor-lvt-mpm`)
 
-[![CI](https://github.com/kevintownsend/mpm/actions/workflows/ci.yml/badge.svg)](https://github.com/kevintownsend/mpm/actions/workflows/ci.yml)
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 Parameterized multi-port memory architectures in SystemVerilog using bidirectional XOR banks and Live Value Tables (LVT), targeting FPGA block RAM (BRAM) and distributed LUT RAM primitives.
 
-## FPGA '26 Publication & Synthesis Highlights
+> **Relationship to the FPGA '26 paper:** This repository continues the code from [`mpm`](https://github.com/kevintownsend/mpm), the repository cited by the paper below. `mpm` stays as the paper's companion, with the code as published under its [`fpga26`](https://github.com/kevintownsend/mpm/tree/fpga26) tag. Development happens here, so this code is not tied to reproducing the paper's exact implementation.
 
-This repository accompanies the ACM/SIGDA FPGA '26 paper:
+## Background & Synthesis Results
+
+The architectures were introduced in:
 
 > **Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods**  
 > Kevin Townsend — *Proceedings of the 2026 ACM/SIGDA International Symposium on Field Programmable Gate Arrays (FPGA '26)*  
-> DOI: [10.1145/3748173.3779548](https://doi.org/10.1145/3748173.3779548) · [Short Paper (PDF)](doc/fpga26/paper.pdf) · [Poster (PDF)](doc/fpga26/poster/poster.pdf) · [Full Manuscript (PDF)](doc/paper.pdf)
+> DOI: [10.1145/3748173.3779548](https://doi.org/10.1145/3748173.3779548) · [Short Paper (PDF)](https://github.com/kevintownsend/mpm/blob/v1.0.0/doc/fpga26/paper.pdf) · [Poster (PDF)](https://github.com/kevintownsend/mpm/blob/v1.0.0/doc/fpga26/poster/poster.pdf) · [Full Manuscript (PDF)](https://github.com/kevintownsend/mpm/blob/v1.0.0/doc/paper.pdf)
 
 - **Key Idea**: Generalizes XOR multi-port memory ($a \oplus b \oplus b = a$) to support bidirectional (read/write) ports using $F^2$ simple dual-port RAMs, and uses bidirectional XOR memory as the Live Value Table (LVT) index to scale wide multi-port memories with $F(F - 1)/2$ data BRAMs.
 
@@ -18,7 +20,7 @@ This repository accompanies the ACM/SIGDA FPGA '26 paper:
 
 *Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) module supporting arbitrary `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` configurations.*
 
-- **Vivado Synthesis Summary** (`WIDTH = 32`, `DEPTH = 1024`, targeting an AMD Virtex UltraScale+ HBM VU47P-3; 16- and 32-port designs wrapped with serialized I/O in [`syn/`](syn/)):
+- **Vivado Synthesis Summary from the Manuscript** (`WIDTH = 32`, `DEPTH = 1024`, targeting an AMD Virtex UltraScale+ HBM VU47P-3; 16- and 32-port designs wrapped with serialized I/O in [`syn/`](syn/)):
 
 | Ports | XOR BRAM (`Fmax` / BRAMs / LUTs) | LVT (`Fmax` / BRAMs / LUTs) | LVT Pipelined (`Fmax` / BRAMs / LUTs) |
 | --- | --- | --- | --- |
@@ -27,6 +29,8 @@ This repository accompanies the ACM/SIGDA FPGA '26 paper:
 | 8 | 370 MHz / 64 / 1,920 | 455 MHz / 28 / 5,428 | 625 MHz / 28 / 5,588 |
 | 16 | 263 MHz / 256 / 6,656 | 250 MHz / 120 / 31,075 | 417 MHz / 120 / 31,328 |
 | 32 | 123 MHz / 1,024 / 10,240 | 127 MHz / 496 / 161,216 | 247 MHz / 496 / 162,960 |
+
+*These figures are copied from the manuscript and have not been re-measured on the current RTL, which includes later fixes to the memories and the synthesis wrappers.*
 
 ## Modules
 
@@ -122,23 +126,27 @@ make synth SYNTH_TOP=xor_bram_memory_pipelined SYNTH_PORTS=8 SYNTH_WIDTH=32 SYNT
 make synth SYNTH_TOP=xor_bram_memory_pipelined SYNTH_PORTS=8 SYNTH_WIDTH=32 SYNTH_DEPTH=1024 USE_XPM=1
 ```
 
-By default, [`syn/synth.tcl`](syn/synth.tcl) targets `xcvu47p-fsvh2892-3-e` (matching the paper's VU47P-3 benchmarks) and automatically falls back to `xc7a200tiffg1156-1L` if UltraScale+ parts are not installed locally. See [`syn/README.md`](syn/README.md) for all CLI arguments, wrapper details, and output reports (`utilization.rpt`, `timing_summary.rpt`, `summary.txt`).
+By default, [`syn/synth.tcl`](syn/synth.tcl) targets `xcvu47p-fsvh2892-3-e` (the paper's VU47P-3 benchmark part) and automatically falls back to `xc7a200tiffg1156-1L` if UltraScale+ parts are not installed locally. See [`syn/README.md`](syn/README.md) for all CLI arguments, wrapper details, and output reports (`utilization.rpt`, `timing_summary.rpt`, `summary.txt`).
 
-### FuseSoC IP Core ([`mpm.core`](mpm.core))
+### FuseSoC IP Core ([`xor-lvt-mpm.core`](xor-lvt-mpm.core))
 
 Register the local library and run Verilator lint, simulation, or Vivado/Yosys synthesis via FuseSoC:
 
 ```sh
-fusesoc library add mpm .
-fusesoc run --target=lint mpm
-fusesoc run --target=sim mpm
-fusesoc run --target=synth mpm
+fusesoc library add xor-lvt-mpm .
+fusesoc run --target=lint xor-lvt-mpm
+fusesoc run --target=sim xor-lvt-mpm
+fusesoc run --target=synth xor-lvt-mpm
 ```
+
+## Citing
+
+If you use this code in research, please cite the FPGA '26 paper. GitHub's **Cite this repository** button uses [`CITATION.cff`](CITATION.cff).
 
 ## Contributing
 
 To contribute, please file an issue or open a pull request on GitHub:
 
 ```sh
-git clone https://github.com/kevintownsend/mpm.git
+git clone https://github.com/kevintownsend/xor-lvt-mpm.git
 ```
