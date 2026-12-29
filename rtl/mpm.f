@@ -8,4 +8,5 @@ rtl/xor_bram_memory_pipelined.sv
 rtl/xor_distributed_memory.sv
 rtl/xor_distributed_memory_pipelined.sv
 rtl/lvt_memory.sv
+rtl/lvt_asymmetric_memory.sv
 rtl/lvt_memory_pipelined.sv

@@ -15,6 +15,7 @@ filesets:
       - rtl/xor_distributed_memory.sv
       - rtl/xor_distributed_memory_pipelined.sv
       - rtl/lvt_memory.sv
+      - rtl/lvt_asymmetric_memory.sv
       - rtl/lvt_memory_pipelined.sv
     file_type: systemVerilogSource
 
@@ -103,7 +104,22 @@ targets:
     tools:
       vivado:
         part: xc7a200tiffg1156-1L
+        synth: vivado
         pnr: none
-      yosys:
-        arch: xilinx
-        output_format: json
+
+  # Yosys cannot read unpacked array ports, so sv2v converts the sources to Verilog first.
+  synth_yosys:
+    flow: generic
+    flow_options:
+      frontends:
+        - sv2v
+      tool: yosys
+      arch: xilinx
+      output_format: json
+    filesets:
+      - rtl
+    toplevel: xor_bram_memory_pipelined
+    parameters:
+      - WIDTH=32
+      - DEPTH=1024
+      - PORTS=4

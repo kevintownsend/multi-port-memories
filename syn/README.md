@@ -21,7 +21,7 @@ Default `-tclargs` values:
 | `1` | `part` | `xcvu47p-fsvh2892-3-e` | Paper's VU47P-3 target; falls back to `xc7a200tiffg1156-1L` if unavailable locally |
 | `2` | `width` | `32` | Word width (`WIDTH`) |
 | `3` | `depth` | `1024` | Word depth (`DEPTH`) |
-| `4` | `ports` | `4` | Port count (`PORTS`) |
+| `4` | `ports` | `4`, or `2f2w2r` for asymmetric modules | Port count (`PORTS`), or for asymmetric modules a mix such as `2f2w2r`: 2 full, 2 write-only, and 2 read-only ports |
 | `5` | `clk_ns` | `2.5` | Target clock period in ns for `create_clock` |
 | `6` | `out_dir` | `syn/out/${top}_${ports}p` | Output report directory |
 | `7` | `use_xpm` | `0` (or `$MPM_USE_XPM`) | Passed as `-generic USE_XPM=...` on XPM-enabled XOR modules |
@@ -40,6 +40,9 @@ make synth SYNTH_TOP=xor_bram_memory_pipelined SYNTH_PORTS=8 SYNTH_WIDTH=32 SYNT
 
 # High-port serialized wrapper example
 make synth SYNTH_TOP=xor_bram_memory_pipelined_syn SYNTH_PORTS=16 SYNTH_WIDTH=32 SYNTH_DEPTH=1024
+
+# Asymmetric memory with 4 full, 2 write-only, and 2 read-only ports
+make synth SYNTH_TOP=xor_asymmetric_memory SYNTH_PORTS=4f2w2r
 ```
 
 Variables supported by `make synth`: `SYNTH_TOP`, `SYNTH_PART`, `SYNTH_WIDTH`, `SYNTH_DEPTH`, `SYNTH_PORTS`, `SYNTH_CLK_NS`, `USE_XPM`, and `SYNTH_OUT_DIR`.
@@ -49,8 +52,10 @@ Variables supported by `make synth`: `SYNTH_TOP`, `SYNTH_PART`, `SYNTH_WIDTH`, `
 Each run creates three files under `SYNTH_OUT_DIR`:
 
 - `utilization.rpt`: Full hierarchical and primitive resource report (`report_utilization`).
-- `timing_summary.rpt`: Setup/hold timing summary (`report_timing_summary -delay_type max -max_paths 5`).
-- `summary.txt`: Compact key-value summary of `top`, `part`, `width`, `depth`, `ports`, `use_xpm`, `clk_ns`, `wns_ns`, and computed `fmax_mhz`.
+- `timing_summary.rpt`: Setup timing summary (`report_timing_summary -delay_type max -max_paths 5`).
+- `summary.txt`: Compact key-value summary of `top`, `part`, `width`, `depth`, `ports`, `use_xpm`, `clk_ns`, `wns_ns`, `min_period_ns`, and computed `fmax_mhz`.
+
+`fmax_mhz` is the highest clock rate that meets both the setup paths (`wns_ns`) and the minimum clock period of the RAMs (`min_period_ns`). It covers paths between registers and RAMs inside the module, not paths from its inputs or to its outputs. Unless `run_impl` is set, it is an estimate from before place and route.
 
 ## Serialized I/O Wrappers (`*_syn.sv`)
 

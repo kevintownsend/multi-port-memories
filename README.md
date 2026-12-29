@@ -18,7 +18,7 @@ The architectures were introduced in:
 
 ![Generalized bidirectional multi-port XOR memory architecture with 2 full ports, 2 write-only ports, and 2 read-only ports](doc/xor_architecture.png)
 
-*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) module supporting arbitrary `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` configurations.*
+*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) and [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) modules supporting any `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` mix with at least one port of each type. With `F` full, `W` write-only, and `R` read-only ports, the LVT version uses `F(F - 1)/2 + FW + R(F + W)` data BRAMs: `13` for the configuration shown.*
 
 - **Vivado Synthesis Summary from the Manuscript** (`WIDTH = 32`, `DEPTH = 1024`, targeting an AMD Virtex UltraScale+ HBM VU47P-3; 16- and 32-port designs wrapped with serialized I/O in [`syn/`](syn/)):
 
@@ -30,11 +30,11 @@ The architectures were introduced in:
 | 16 | 263 MHz / 256 / 6,656 | 250 MHz / 120 / 31,075 | 417 MHz / 120 / 31,328 |
 | 32 | 123 MHz / 1,024 / 10,240 | 127 MHz / 496 / 161,216 | 247 MHz / 496 / 162,960 |
 
-*These figures are copied from the manuscript and have not been re-measured on the current RTL, which includes later fixes to the memories and the synthesis wrappers.*
+*These figures are copied from the manuscript. The current RTL includes later fixes to the memories and the synthesis wrappers. At 2, 4, and 8 ports, it uses the same number of BRAMs and within 12% of the LUTs in Vivado 2026.2, except that the 2-port LVTs now reduce to one BRAM and no LUTs. `Fmax` and the 16- and 32-port designs have not been re-measured.*
 
 ## Modules
 
-All multi-port top-level modules share the uniform port interface:
+All symmetric multi-port modules share a uniform port interface:
 
 - `clk`: Clock input
 - `addr[PORTS-1:0]`: Per-port read/write address (`$clog2(DEPTH)` bits)
@@ -42,17 +42,26 @@ All multi-port top-level modules share the uniform port interface:
 - `en[PORTS-1:0]`: Per-port write enable
 - `q[PORTS-1:0]`: Per-port read data (`WIDTH` bits)
 
-All top-level modules are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
+They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
+
+`xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1, and have separate `full_*`, `write_*`, and `read_*` ports.
 
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
 | [`xor_memory`](rtl/xor_memory.sv) | `simple_dual_port_memory_wrapper` (`USE_XPM=0`) or `simple_dual_port_memory_xilinx` (`USE_XPM=1`) | 1 cycle | Buffered write with same-cycle write forwarding |
-| [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 1 cycle | Arbitrary `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS` (`(W + F)(W + F + R) - W` RAMs) |
+| [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 1 cycle | Any mix of `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1 (`(W + F)(W + F + R) - W` RAMs) |
 | [`xor_bram_memory_pipelined`](rtl/xor_bram_memory_pipelined.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 2 cycles | Registered output stage for BRAM timing closure |
 | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `simple_distributed_ram` | 0 cycles (comb.) | Synchronous write, combinational read |
-| [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `simple_distributed_ram` | 2 cycles | Pipelined read/write path; avoid adjacent-cycle writes |
+| [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `simple_distributed_ram` | 2 cycles | Pipelined read/write path; [writes take an extra cycle](#read-and-write-rules) |
 | [`lvt_memory`](rtl/lvt_memory.sv) | `dual_port_memory` + `xor_distributed_memory` | 1 cycle | XOR-based LVT index with BRAM bank storage |
-| [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `dual_port_memory` + `xor_distributed_memory_pipelined` | 2 cycles | Pipelined LVT + registered bank outputs; avoid adjacent-cycle writes |
+| [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
+| [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `dual_port_memory` + `xor_distributed_memory_pipelined` | 2 cycles | Pipelined LVT + registered bank outputs; [writes take an extra cycle](#read-and-write-rules) |
+
+### Read and Write Rules
+
+- A read returns the value from before any write in the same cycle.
+- Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, and an LVT memory can return different values on different ports. The next write to that address repairs it.
+- In `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`, a write takes an extra cycle. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
 
 ### Supporting Primitives & Synthesis Wrappers
 
@@ -77,10 +86,19 @@ Run all SystemVerilog testbenches in parallel (compiled with `verilator -Wall --
 make -j sim
 ```
 
-To emit compressed FST waveforms under `build/` for debugging:
+One of them, `random_traffic_tb`, uses every port in every cycle and checks each read against a reference model.
+
+To emit compressed FST waveforms under `build/` for debugging, from all testbenches or just one:
 
 ```sh
 make -j TRACE=1 sim
+make TRACE=1 run_xor_memory_tb
+```
+
+Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's simulator instead (set `VIVADO` to the path of `vivado` if it is not on your `PATH`):
+
+```sh
+make sim_xpm
 ```
 
 Run the parameterized `cocotb` + `pytest` randomized verification matrix across all 6 symmetric modules and `PORTS = 2, 3, 4, 5, 8` (requires `cocotb` and `pytest` in `.venv/` or on `PATH`):
@@ -111,7 +129,7 @@ make clean
 
 ### Open-Source Synthesis (`sv2v` + `yosys`)
 
-Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2001 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 7 top-level RTL modules:
+Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 8 top-level RTL modules:
 
 ```sh
 make synth_yosys
@@ -124,6 +142,7 @@ Run reproducible out-of-context (OOC) Vivado synthesis via [`syn/synth.tcl`](syn
 ```sh
 make synth SYNTH_TOP=xor_bram_memory_pipelined SYNTH_PORTS=8 SYNTH_WIDTH=32 SYNTH_DEPTH=1024 USE_XPM=0
 make synth SYNTH_TOP=xor_bram_memory_pipelined SYNTH_PORTS=8 SYNTH_WIDTH=32 SYNTH_DEPTH=1024 USE_XPM=1
+make synth SYNTH_TOP=xor_asymmetric_memory SYNTH_PORTS=2f2w2r  # 2 full, 2 write-only, 2 read-only ports
 ```
 
 By default, [`syn/synth.tcl`](syn/synth.tcl) targets `xcvu47p-fsvh2892-3-e` (the paper's VU47P-3 benchmark part) and automatically falls back to `xc7a200tiffg1156-1L` if UltraScale+ parts are not installed locally. See [`syn/README.md`](syn/README.md) for all CLI arguments, wrapper details, and output reports (`utilization.rpt`, `timing_summary.rpt`, `summary.txt`).
@@ -136,7 +155,8 @@ Register the local library and run Verilator lint, simulation, or Vivado/Yosys s
 fusesoc library add xor-lvt-mpm .
 fusesoc run --target=lint xor-lvt-mpm
 fusesoc run --target=sim xor-lvt-mpm
-fusesoc run --target=synth xor-lvt-mpm
+fusesoc run --target=synth xor-lvt-mpm        # Vivado
+fusesoc run --target=synth_yosys xor-lvt-mpm  # sv2v + Yosys
 ```
 
 ## Citing
