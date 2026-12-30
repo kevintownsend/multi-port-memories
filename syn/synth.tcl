@@ -81,6 +81,15 @@ if {[lsearch -exact $xpm_tops $top] >= 0} {
 synth_design -top $top -part $resolved_part -mode out_of_context {*}$generic_args
 # The clock is created after synthesis because a tight one makes Vivado move some block RAMs into LUTs,
 # which would make the reported area depend on <clk_ns>.
+set clocks [list clk]
+if {[llength [get_ports -quiet clk_mem]] > 0} {
+  # multi_pumped_memory's second clock. Its period has to fit into the period of clk an exact number of times.
+  set pump [expr {($ports + 1) / 2}]
+  set clk_mem_ns [format "%.3f" [expr {double($clk_ns) / $pump}]]
+  set clk_ns [format "%.3f" [expr {$clk_mem_ns * $pump}]]
+  create_clock -name clk_mem -period $clk_mem_ns [get_ports clk_mem]
+  lappend clocks clk_mem
+}
 create_clock -name clk -period $clk_ns [get_ports clk]
 
 if {$run_impl == 1} {
@@ -99,18 +108,29 @@ if {[llength $timing_paths] > 0} {
   set wns [get_property SLACK $timing_paths]
 }
 
-# Fmax has to meet the setup paths and also the minimum clock period of the RAMs, which slack leaves out.
+# Fmax is that of clk. It has to meet the setup paths and also the minimum clock period of the RAMs, which slack
+# leaves out. With a second clock, a path or RAM may have only part of the period of clk, so its time is scaled up.
 set period_ns 0
+foreach from $clocks {
+  foreach to $clocks {
+    foreach path [get_timing_paths -from [get_clocks $from] -to [get_clocks $to] -max_paths 1 -setup -quiet] {
+      set requirement_ns [get_property REQUIREMENT $path]
+      set path_ns [expr {$requirement_ns - [get_property SLACK $path]}]
+      set period_ns [expr {max($period_ns, $path_ns * $clk_ns / $requirement_ns)}]
+    }
+  }
+}
 if {$wns eq ""} {
   set wns "N/A"
-} else {
-  set period_ns [expr {$clk_ns - $wns}]
 }
-set pulse_width_report [report_pulse_width -min_period -return_string]
-if {[regexp -line {^Min Period\s+\S+\s+\S+\s+\S+\s+([\d.]+)} $pulse_width_report -> min_period_ns]} {
-  set period_ns [expr {max($period_ns, $min_period_ns)}]
-} else {
-  set min_period_ns "N/A"
+set min_period_ns "N/A"
+foreach clock $clocks {
+  set pulse_width_report [report_pulse_width -min_period -clocks [get_clocks $clock] -return_string]
+  if {[regexp -line {^Min Period\s+\S+\s+\S+\s+\S+\s+([\d.]+)} $pulse_width_report -> clock_min_period_ns]} {
+    set scaled_ns [expr {$clock_min_period_ns * $clk_ns / [get_property PERIOD [get_clocks $clock]]}]
+    set min_period_ns [expr {$min_period_ns eq "N/A" ? $scaled_ns : max($min_period_ns, $scaled_ns)}]
+    set period_ns [expr {max($period_ns, $min_period_ns)}]
+  }
 }
 set fmax_mhz "N/A"
 if {$period_ns > 0} {

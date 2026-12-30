@@ -55,7 +55,7 @@ calculator((F, W, R) => {
       (M === 1 ? "This is an ordinary memory with no pumping."
         : `Without pumping, an LVT memory needs ${plain}. Your logic can run at no more than ${speed} of the block RAMs’ top clock speed. ` +
           (p.ordered ? "No read comes after a write, so reads can still return the old value."
-            : "Some reads take their turn after writes, so a read can see a value written in the same cycle.")),
+            : "Some reads take their turn after writes, so a read can see a value written in the same cycle, unless the design prevents it.")),
   };
 });
 $("M").oninput = () => { $("Mo").textContent = $("M").value + "×"; $("F").oninput(); };

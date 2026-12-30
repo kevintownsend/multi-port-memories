@@ -78,12 +78,29 @@
 <p><strong>A little logic.</strong> Multiplexers pick whose address and data go to the block RAM in each turn, and registers hold early results until the system cycle ends. These run on the fast clock, so keep them small and close to the block RAM.</p>
 <p><strong>Careful clocking.</strong> The two clocks need to come from the same PLL or clock manager, so their edges line up. Signals that cross between them may have only one fast cycle to arrive, so these paths are often the hardest to meet.</p>
 
+<h3>Measured</h3>
+<p>Here is one pumped block RAM next to an <a href="lvt.html">LVT</a> and an <a href="xor.html">XOR</a> memory with the same ports, all from the <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project:</p>
+<div class="scroll"><table class="data">
+  <caption>32 bits × 1024 words, full ports only. Vivado place and route for a Kintex UltraScale+ KU3P, whose block RAMs run at up to 718 MHz in this mode. The LVT and XOR memories have extra registers for higher clock speeds.</caption>
+  <thead><tr><th scope="col">Design</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th><th scope="col">Top speed of your logic</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">4 ports, pumped 2×</th><td>1</td><td>148</td><td>359 MHz</td></tr>
+    <tr><th scope="row">4 ports, LVT</th><td>6</td><td>1,211</td><td>718 MHz</td></tr>
+    <tr><th scope="row">4 ports, XOR</th><td>16</td><td>575</td><td>459 MHz</td></tr>
+    <tr><th scope="row">8 ports, pumped 4×</th><td>1</td><td>520</td><td>180 MHz</td></tr>
+    <tr><th scope="row">8 ports, LVT</th><td>28</td><td>5,558</td><td>718 MHz</td></tr>
+    <tr><th scope="row">8 ports, XOR</th><td>64</td><td>2,048</td><td>383 MHz</td></tr>
+  </tbody>
+</table></div>
+<p>If your logic is slow enough, pumping wins on both block RAMs and LUTs. The price is speed, plus one more cycle before read data arrives: 3 instead of 2.</p>
+
 <h2>When two ports use the same address</h2>
 <dl>
   <dt>One writes while another reads</dt><dd>It depends on whose turn comes first. With all reads before all writes, the reader gets the old value. Cycle 5 above shows this.</dd>
   <dt>Two write it in the same cycle</dt><dd>With one bank and different turns, the later write wins. In the same turn, both ports of the block RAM write one address at once, and the result is undefined. The example above has both writers in one turn, so it must not happen there. With a table it is never allowed.</dd>
 </dl>
-<p class="note"><strong>Watch out with full ports.</strong> A full port reads and writes in a single turn, so not all reads can go first. With four full ports at 2×, ports 2 and 3 take their turn after ports 0 and 1 have written, and can see values from the same cycle. With a live value table it is less predictable still: the table is read before any of the cycle’s writes, but the bank it points to may already have changed, so the read can return either the old or the new value. Either design for that, or give every port a read turn and a write turn, which takes twice as many.</p>
+<p class="note"><strong>Watch out with full ports.</strong> A full port reads and writes in a single turn, so not all reads can go first. With four full ports at 2×, ports 2 and 3 take their turn after ports 0 and 1 have written, and can see values from the same cycle. With a live value table it is less predictable still: the table is read before any of the cycle’s writes, but the bank it points to may already have changed, so the read can return either the old or the new value.</p>
+<p>You can design for that, or give every port a read turn and a write turn, which takes twice as many. With one bank there is a cheaper way. A full port reads the old value while it writes the new one. If a later port reads the same address in that cycle, give it the earlier port’s result. This takes a comparison for each pair of ports with different turns, and a multiplexer at the later port’s output.</p>
 
 <h2>When to use it</h2>
 <ul>
@@ -92,7 +109,7 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p>The <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project does not have a multi-pumped memory yet, so this page has no measured results.</p>
+<p>SystemVerilog version: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/multi_pumped_memory.sv"><code>multi_pumped_memory.sv</code></a> is one bank with three or more full ports. A read always returns the old value, using the cheaper way above. The combination with a live value table is explained here but not built.</p>
 <ul class="refs">
   <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Describes doing pairs of reads and then pairs of writes on a true dual-port block RAM, and measures pumping a whole LVT memory.</li>
   <li>C. E. LaForest et al., <a href="https://doi.org/10.1145/2629629">Composing Multi-Ported Memories on FPGAs</a>, ACM TRETS 2014. Suggests, as future work, pumping only the block RAMs inside LVT and XOR memories.</li>

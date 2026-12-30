@@ -16,7 +16,7 @@ This repository aims to be the one place to start with multi-port memories for F
 | XOR in LUT RAM | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `xor_distributed_memory_pipelined` (wrapper) |
 | Live value table (LVT) | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `lvt_memory` and `lvt_memory_pipelined` (wrappers) |
 | Banking | [`banked_memory`](rtl/banked/banked_memory.sv), a crossbar with dual-port banks | None |
-| Multi-pumping | *Planned:* one small wrapper | None |
+| Multi-pumping | [`multi_pumped_memory`](rtl/multi_pumped_memory.sv), one dual-port memory on a faster clock | None |
 
 The wrappers only set parameters of the main design: which ports it has, and whether it is pipelined. They add no second copy of the logic.
 
@@ -78,11 +78,13 @@ All symmetric multi-port modules, except for `banked_memory`, share a uniform po
 - `en[PORTS-1:0]`: Per-port write enable
 - `q[PORTS-1:0]`: Per-port read data (`WIDTH` bits)
 
-They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
+`multi_pumped_memory` also has a second, faster clock, [`clk_mem`](#multi-pumped-memory).
+
+They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`, or `PORTS >= 3` for `multi_pumped_memory`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
 
 `xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, and have separate `full_*`, `write_*`, and `read_*` ports. Any of the three can be 0, as long as at least two ports can write and at least one can read. For a count of 0, SystemVerilog still makes a port array of two unused elements, `[-1:0]`; [`xor_memory`](rtl/xor_memory.sv) shows how to connect them.
 
-The three main designs also have a `PIPELINED` parameter, which is off by default. It adds registers for higher clock speeds, and read data then comes out after 2 cycles. The `*_pipelined` modules are wrappers that set it, with only full ports.
+The three main XOR and LVT designs also have a `PIPELINED` parameter, which is off by default. It adds registers for higher clock speeds, and read data then comes out after 2 cycles. The `*_pipelined` modules are wrappers that set it, with only full ports.
 
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
@@ -94,12 +96,38 @@ The three main designs also have a `PIPELINED` parameter, which is off by defaul
 | [`lvt_memory`](rtl/lvt_memory.sv) | `lvt_asymmetric_memory` | 1 cycle | Wrapper for `lvt_asymmetric_memory` with only full ports (`PORTS*(PORTS-1)/2` data BRAMs) |
 | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, XOR-based LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
 | [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `lvt_asymmetric_memory` | 2 cycles | Wrapper for `lvt_asymmetric_memory` with only full ports and `PIPELINED=1`; [writes take an extra cycle](#read-and-write-rules) |
+| [`multi_pumped_memory`](rtl/multi_pumped_memory.sv) | One `dual_port_memory` | 3 cycles | Stores the data only once, but [needs a memory clock](#multi-pumped-memory) that is `PORTS / 2` times as fast as `clk` |
 
 ### Read and Write Rules
 
 - A read returns the value from before any write in the same cycle.
-- Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, and an LVT memory can return different values on different ports. The next write to that address repairs it.
+- Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, an LVT memory can return different values on different ports, and the block RAM in a multi-pumped memory can store anything. The next write to that address repairs it.
 - With `PIPELINED=1`, `xor_distributed_memory` and `lvt_asymmetric_memory` take an extra cycle to write, and so do their wrappers `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
+
+### Multi-Pumped Memory
+
+[`multi_pumped_memory`](rtl/multi_pumped_memory.sv) stores the data only once, in one dual-port memory that runs on a faster clock, `clk_mem`. In every cycle of `clk`, its two sides take turns: they first serve ports 0 and 1, then ports 2 and 3, and so on. From the outside it works like the memories above, with the same [read and write rules](#read-and-write-rules).
+
+It needs the fewest BRAMs and LUTs, but the logic around it can run at only a fraction of the BRAM's top speed:
+
+| 32 bits × 1024 | BRAMs | LUTs | `Fmax` of `clk` | Read latency |
+| --- | --- | --- | --- | --- |
+| **4 full ports** | | | | |
+| `multi_pumped_memory` | 1 | 148 | 359 MHz | 3 cycles |
+| `lvt_memory_pipelined` | 6 | 1,211 | 718 MHz | 2 cycles |
+| `xor_bram_memory_pipelined` | 16 | 575 | 459 MHz | 2 cycles |
+| **8 full ports** | | | | |
+| `multi_pumped_memory` | 1 | 520 | 180 MHz | 3 cycles |
+| `lvt_memory_pipelined` | 28 | 5,558 | 718 MHz | 2 cycles |
+| `xor_bram_memory_pipelined` | 64 | 2,048 | 383 MHz | 2 cycles |
+
+*Vivado 2026.2 on a Kintex UltraScale+ KU3P-3, after place and route (`make synth` with `MPM_RUN_IMPL=1`). 718 MHz is the limit of the BRAMs, and the multi-pumped memories reach exactly a half and a quarter of it. These runs assume ideal clocks. In complete designs with an MMCM and clock buffers, both multi-pumped sizes met timing with `clk_mem` at 712.5 MHz.*
+
+- **Clocks:** `clk_mem` has to run exactly 2 times as fast as `clk` for 3 or 4 ports, 3 times for 5 or 6, and 4 times for 7 or 8. Their rising edges have to line up, so make both clocks with the same clock generator. On UltraScale+, for example, let one MMCM output drive `clk_mem` through a `BUFGCE` and `clk` through a `BUFGCE_DIV`. The paths between the clocks need no constraints of their own, and must not be excluded from timing analysis.
+- **Timing around it:** all inputs and outputs go straight to registers on `clk`, so the logic around the memory has a full cycle of `clk`.
+- **Starting up:** there is no reset. Both clocks have to run for one cycle of `clk` before the first request.
+- **Write-only and read-only ports:** leave `q` unconnected, or set `en` to 0. They cost about as much as full ports, because the block RAM has two full ports anyway.
+- **Simulation:** both clocks have to rise in the same simulation step. Dividing `clk_mem` with a nonblocking assignment (`clk <= !clk`) makes `clk` rise a step later. Set both from one process with `=` instead. The memory stops the simulation with an error if the clocks do not fit together.
 
 ### Banked Memory
 
@@ -148,7 +176,7 @@ It needs far fewer BRAMs than the other memories, but ports have to wait now and
 - [`rtl/simple_dual_port_memory_wrapper.sv`](rtl/simple_dual_port_memory_wrapper.sv): Adds read-during-write bypass forwarding around `simple_dual_port_memory`.
 - [`rtl/simple_dual_port_memory_xilinx.sv`](rtl/simple_dual_port_memory_xilinx.sv): Xilinx `xpm_memory_sdpram` wrapper selected via `USE_XPM=1` on BRAM XOR modules for Vivado flows.
 - [`rtl/simple_distributed_ram.sv`](rtl/simple_distributed_ram.sv): Synchronous write / combinational read distributed RAM primitive.
-- [`rtl/dual_port_memory.sv`](rtl/dual_port_memory.sv): True dual-port RAM primitive for LVT data banks and the banks of `banked_memory`.
+- [`rtl/dual_port_memory.sv`](rtl/dual_port_memory.sv): True dual-port RAM primitive for LVT data banks, `multi_pumped_memory`, and the banks of `banked_memory`.
 - [`syn/`](syn/): Scripted non-project Vivado flow ([`syn/synth.tcl`](syn/synth.tcl)), serialized shift-register I/O wrappers (`*_syn.sv`), and synthesis documentation ([`syn/README.md`](syn/README.md)).
 
 ## Simulation & Linting
@@ -165,7 +193,7 @@ Run all SystemVerilog testbenches in parallel (compiled with `verilator -Wall --
 make -j sim
 ```
 
-Two of them send random traffic to every port. `random_traffic_tb` checks each read against a reference model, and `banked_memory_tb` checks the ordering rules of `banked_memory` and how often its ports have to wait.
+Two of them send random traffic to every port. `random_traffic_tb` checks each read against a reference model, and `banked_memory_tb` checks the ordering rules of `banked_memory` and how often its ports have to wait. `multi_pumped_memory_tb` checks what comes from having two clocks, such as starting up.
 
 To emit compressed FST waveforms under `build/` for debugging, from all testbenches or just one:
 
@@ -180,7 +208,7 @@ Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's
 make sim_xpm
 ```
 
-Run the parameterized `cocotb` + `pytest` randomized verification matrix across all 6 symmetric modules and `PORTS = 2, 3, 4, 5, 8` (requires `cocotb` and `pytest` in `.venv/` or on `PATH`):
+Run the parameterized `cocotb` + `pytest` randomized verification matrix across the 6 symmetric XOR and LVT modules and `PORTS = 2, 3, 4, 5, 8` (requires `cocotb` and `pytest` in `.venv/` or on `PATH`):
 
 ```sh
 make test
@@ -208,7 +236,7 @@ make clean
 
 ### Open-Source Synthesis (`sv2v` + `yosys`)
 
-Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 9 top-level RTL modules:
+Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 10 top-level RTL modules:
 
 ```sh
 make synth_yosys
