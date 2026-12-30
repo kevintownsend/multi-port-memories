@@ -81,7 +81,7 @@
 <p>You can also combine them. <a href="multipumping.html">Pumping the banks of a live value table</a> at 2× takes eight full ports from 28 copies to 6.</p>
 
 <h2>Code and sources</h2>
-<p>The <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project has these designs in SystemVerilog, except for multi-pumping. Its LVT and XOR memories each come in two versions: one with full ports only, and one that mixes all three port types. It also has one banked memory, and <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> has more of them. Each page lists the papers behind its design.</p>
+<p>The <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project has all four designs in SystemVerilog. Its LVT and XOR memories each come in two versions: one with full ports only, and one that mixes all three port types. It has one multi-pumped memory and one banked memory, and <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> has more banked ones. Each page lists the papers behind its design.</p>
 <ul class="refs">
   <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Describes the XOR memories in xor-lvt-mpm, and its LVT with full ports.</li>
   <li>T. Verbeure, <a href="https://tomverbeure.github.io/2019/08/03/Multiport-Memories.html">Building Multiport Memories with Block RAMs</a>, 2019. Another introduction to these methods, with an XOR memory in SpinalHDL.</li>

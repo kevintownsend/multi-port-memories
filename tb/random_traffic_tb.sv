@@ -5,6 +5,10 @@ module random_traffic_tb #(
   parameter bit USE_XPM = 0
 );
 
+  // multi_pumped_memory starts at 3 ports. These counts need a memory clock that is 2, 3 or 4 times as fast.
+  localparam int NUM_PUMPED = 5;
+  localparam int PUMPED_COUNTS[NUM_PUMPED] = '{3, 4, 5, 6, 8};
+
   localparam int NUM_COUNTS = 4;
   localparam int PORT_COUNTS[NUM_COUNTS] = '{2, 3, 5, 8};
 
@@ -16,6 +20,7 @@ module random_traffic_tb #(
   localparam int READ_COUNTS[NUM_MIXES] = '{2, 1, 2, 4, 0, 0, 0, 0, 1, 4, 3, 0, 0, 0, 2, 1, 4};
 
   logic clk;
+  logic [NUM_PUMPED-1:0]      pumped_done;
   logic [NUM_COUNTS-1:0][6:0] symmetric_done;
   logic [NUM_MIXES-1:0][3:0]  asymmetric_done;
 
@@ -30,6 +35,12 @@ module random_traffic_tb #(
     $dumpvars(0, random_traffic_tb);
   end
 `endif
+
+  for (genvar i = 0; i < NUM_PUMPED; i++) begin : gen_pumped
+    traffic_checker #(
+      .DUT("multi_pumped_memory"), .FULL_PORTS(PUMPED_COUNTS[i]), .LATENCY(3)
+    ) multi_pumped (.clk(clk), .done(pumped_done[i]));
+  end
 
   for (genvar i = 0; i < NUM_COUNTS; i++) begin : gen_symmetric
     localparam int PORTS = PORT_COUNTS[i];
@@ -103,7 +114,7 @@ module random_traffic_tb #(
   end
 
   initial begin
-    wait (&symmetric_done && &asymmetric_done);
+    wait (&pumped_done && &symmetric_done && &asymmetric_done);
     $display("Passed");
     $finish();
   end

@@ -41,6 +41,18 @@ module traffic_checker #(
     lvt_memory #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
   end else if (DUT == "lvt_memory_pipelined") begin : gen_dut
     lvt_memory_pipelined #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
+  end else if (DUT == "multi_pumped_memory") begin : gen_dut
+    // Only the number of rising edges in each cycle of clk matters, and that the first comes with that of clk.
+    logic clk_mem = 1'b0;
+    initial forever begin
+      @(posedge clk);
+      repeat ((PORTS + 1) / 2) begin
+        clk_mem = 1'b1;
+        #1 clk_mem = 1'b0;
+        #1;
+      end
+    end
+    multi_pumped_memory #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
   end else if (DUT == "xor_asymmetric_memory" || DUT == "lvt_asymmetric_memory") begin : gen_dut
     logic [ADDR_W-1:0] full_addr[FULL_PORTS-1:0];
     logic [WIDTH-1:0]  full_d[FULL_PORTS-1:0];
@@ -100,9 +112,9 @@ module traffic_checker #(
   int writer[DEPTH-1:0];                  // Port writing each address this cycle, or -1.
   int last_writer[DEPTH-1:0];             // The same for the previous cycle.
 
-  // The two values a read may return, for reads issued 0, 1 and 2 cycles ago.
-  logic [WIDTH-1:0] expect_new[2:0][PORTS-1:0];
-  logic [WIDTH-1:0] expect_old[2:0][PORTS-1:0];
+  // The two values a read may return, for reads issued 0, 1, 2 and 3 cycles ago.
+  logic [WIDTH-1:0] expect_new[3:0][PORTS-1:0];
+  logic [WIDTH-1:0] expect_old[3:0][PORTS-1:0];
 
   task automatic check_reads();
     for (int p = 0; p < PORTS; p++) begin
@@ -160,7 +172,7 @@ module traffic_checker #(
       d[p] = '0;
       en[p] = 1'b0;
     end
-    @(negedge clk);
+    repeat (2) @(negedge clk);  // multi_pumped_memory may need a cycle to line up its two clocks.
 
     for (int cycle = 0; cycle < CYCLES; cycle++) begin
       drive_random_traffic();
@@ -169,8 +181,8 @@ module traffic_checker #(
         #1 check_reads();
       end
       @(negedge clk);
-      expect_new[2:1] = expect_new[1:0];
-      expect_old[2:1] = expect_old[1:0];
+      expect_new[3:1] = expect_new[2:0];
+      expect_old[3:1] = expect_old[2:0];
       if (LATENCY > 0 && cycle >= LATENCY - 1) begin
         check_reads();
       end

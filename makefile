@@ -9,7 +9,8 @@ TBS := \
 	xor_distributed_memory_pipelined_tb \
 	xor_asymmetric_memory_tb \
 	random_traffic_tb \
-	banked_memory_tb
+	banked_memory_tb \
+	multi_pumped_memory_tb
 
 SYN_TOPS := \
 	lvt_memory_syn \
@@ -26,7 +27,8 @@ YOSYS_TOPS := \
 	lvt_memory_pipelined \
 	lvt_asymmetric_memory \
 	xor_asymmetric_memory \
-	banked_memory
+	banked_memory \
+	multi_pumped_memory
 
 RTL_SRCS := $(wildcard rtl/*.sv rtl/banked/*.sv)
 PYTEST ?= $(if $(wildcard .venv/bin/pytest),.venv/bin/pytest,pytest)
