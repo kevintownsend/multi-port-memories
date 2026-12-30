@@ -1,5 +1,5 @@
 CAPI=2:
-name: kevintownsend:memory:multi-port-memories:1.0.0
+name: kevintownsend:memory:multi-port-memories:1.0.1
 description: Parameterizable multi-port memories for FPGAs using XOR, live value tables (LVT), multi-pumping and banking
 
 filesets:
