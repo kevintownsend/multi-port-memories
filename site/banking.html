@@ -105,7 +105,7 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p>The <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> project has the four measured designs in SystemVerilog. The number of ports must be a power of two, and at least four with dual-port banks. The example at the top of this page is simpler, and has no queues.</p>
+<p>SystemVerilog version: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/banked/banked_memory.sv"><code>banked_memory.sv</code></a> is the crossbar with dual-port banks. The number of ports must be a power of two, and at least four. The original version and the other three measured designs are in the <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> project. The example at the top of this page is simpler, and has no queues.</p>
 <ul class="refs">
   <li>K. R. Townsend, O. G. Attia, P. H. Jones and J. Zambreno, <a href="https://doi.org/10.1155/2015/826283">A Scalable Unsegmented Multiport Memory for FPGA-Based Systems</a>, International Journal of Reconfigurable Computing, 2015. Combines banks with interconnect networks, buffering and reordering, for up to 256 ports. The two measured designs with single-port banks started here.</li>
   <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Describes banking alongside replication and multi-pumping.</li>
