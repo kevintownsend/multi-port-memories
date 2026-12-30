@@ -8,7 +8,8 @@ TBS := \
 	xor_bram_memory_pipelined_tb \
 	xor_distributed_memory_pipelined_tb \
 	xor_asymmetric_memory_tb \
-	random_traffic_tb
+	random_traffic_tb \
+	banked_memory_tb
 
 SYN_TOPS := \
 	lvt_memory_syn \
@@ -24,9 +25,10 @@ YOSYS_TOPS := \
 	lvt_memory \
 	lvt_memory_pipelined \
 	lvt_asymmetric_memory \
-	xor_asymmetric_memory
+	xor_asymmetric_memory \
+	banked_memory
 
-RTL_SRCS := $(wildcard rtl/*.sv)
+RTL_SRCS := $(wildcard rtl/*.sv rtl/banked/*.sv)
 PYTEST ?= $(if $(wildcard .venv/bin/pytest),.venv/bin/pytest,pytest)
 VIVADO ?= $(if $(XILINX_VIVADO),$(XILINX_VIVADO)/bin/vivado,vivado)
 XVLOG ?= $(VIVADO:%vivado=%xvlog)
@@ -48,7 +50,7 @@ USE_XPM ?= 0
 SYNTH_OUT_DIR ?= syn/out/$(SYNTH_TOP)_$(SYNTH_PORTS)p_xpm$(USE_XPM)
 
 # The testbenches run for about a second, so skipping C++ optimization makes `make sim` faster overall.
-VERILATOR_FLAGS := -Wall -y rtl -y tb -MAKEFLAGS OPT_FAST=-O0
+VERILATOR_FLAGS := -Wall -y rtl -y rtl/banked -y tb -MAKEFLAGS OPT_FAST=-O0
 # Traced builds get their own directory, so that changing TRACE never reuses the wrong build.
 SIM_DIR := build
 ifeq ($(TRACE),1)
@@ -80,6 +82,7 @@ endef
 $(foreach tb,$(TBS),$(eval $(call TB_RULES,$(tb))))
 
 $(SIM_DIR)/random_traffic_tb/Vrandom_traffic_tb: tb/traffic_checker.sv
+$(SIM_DIR)/banked_memory_tb/Vbanked_memory_tb: tb/banked_traffic_checker.sv
 
 # Tests every memory in Vivado's simulator, with USE_XPM=1 where it is an option, because Verilator has no
 # XPM library. The simulator exits with 0 even when a test fails, so the last command checks its log.
@@ -100,12 +103,12 @@ lint_syn:
 	done
 
 lint_style:
-	$(VERIBLE_LINT) --rules_config=.rules.verible_lint rtl/*.sv syn/*.sv
-	$(VERIBLE_FMT) --flagfile=.verible_format --verify --inplace rtl/*.sv syn/*.sv
+	$(VERIBLE_LINT) --rules_config=.rules.verible_lint $(RTL_SRCS) syn/*.sv
+	$(VERIBLE_FMT) --flagfile=.verible_format --verify --inplace $(RTL_SRCS) syn/*.sv
 
 synth_yosys:
 	mkdir -p build
-	$(SV2V) $$(cat rtl/mpm.f) > build/mpm_v2k.v
+	$(SV2V) -DSYNTHESIS $$(cat rtl/mpm.f) > build/mpm_v2k.v
 	@for top in $(YOSYS_TOPS); do \
 		echo "=== Yosys synth_xilinx: $$top ==="; \
 		$(YOSYS) -q -p "read_verilog build/mpm_v2k.v; hierarchy -check -top $$top; proc; synth_xilinx -top $$top; select -assert-none t:\$$dlatch*" || exit 1; \

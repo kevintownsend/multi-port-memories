@@ -15,7 +15,7 @@ This repository aims to be the one place to start with multi-port memories for F
 | XOR | [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `xor_memory` and `xor_bram_memory_pipelined` (wrappers) |
 | XOR in LUT RAM | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `xor_distributed_memory_pipelined` (wrapper) |
 | Live value table (LVT) | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `lvt_memory` and `lvt_memory_pipelined` (wrappers) |
-| Banking | *Planned:* the [crossbar with dual-port banks](https://github.com/kevintownsend/banked-mpm/blob/main/rtl/dp_fully_connected_multi_port_memory.sv) from `banked-mpm` | None |
+| Banking | [`banked_memory`](rtl/banked/banked_memory.sv), a crossbar with dual-port banks | None |
 | Multi-pumping | *Planned:* one small wrapper | None |
 
 The wrappers only set parameters of the main design: which ports it has, and whether it is pipelined. They add no second copy of the logic.
@@ -35,11 +35,11 @@ Combinations, such as an LVT with multi-pumped BRAMs, are explained but not buil
 - **Every port, every cycle:** XOR, LVT, and multi-pumping. No port ever waits, and reads take a fixed number of cycles.
 - **Ports may wait:** banking. Ports need a handshake, reads take a varying number of cycles, and a write may not be visible to other ports right away.
 
-One cannot simply replace the other, so banked designs will get their own folder, tests, and README section.
+One cannot simply replace the other, so banking has its own folder, tests, and [README section](#banked-memory).
 
 ### What lives elsewhere
 
-- [`banked-mpm`](https://github.com/kevintownsend/banked-mpm): the other banked designs, including the omega networks for 16 ports or more, and experiments.
+- [`banked-mpm`](https://github.com/kevintownsend/banked-mpm): the project that `banked_memory` comes from, with the other banked designs, including the omega networks for 16 ports or more, and experiments.
 - [`mpm`](https://github.com/kevintownsend/mpm): the companion to the FPGA '26 paper, with the code as published.
 
 ## Background & Synthesis Results
@@ -70,7 +70,7 @@ The architectures were introduced in:
 
 ## Modules
 
-All symmetric multi-port modules share a uniform port interface:
+All symmetric multi-port modules, except for `banked_memory`, share a uniform port interface:
 
 - `clk`: Clock input
 - `addr[PORTS-1:0]`: Per-port read/write address (`$clog2(DEPTH)` bits)
@@ -101,13 +101,54 @@ The three main designs also have a `PIPELINED` parameter, which is off by defaul
 - Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, and an LVT memory can return different values on different ports. The next write to that address repairs it.
 - With `PIPELINED=1`, `xor_distributed_memory` and `lvt_asymmetric_memory` take an extra cycle to write, and so do their wrappers `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
 
+### Banked Memory
+
+[`banked_memory`](rtl/banked/banked_memory.sv) stores the data only once, in `PORTS / 2` dual-port banks. The low address bits choose the bank, and a crossbar connects every port to every bank. When several ports want the same bank, their requests wait in queues.
+
+It needs far fewer BRAMs than the other memories, but ports have to wait now and then:
+
+| 8 full ports, 32 bits × 1024 | BRAMs | LUTs | `Fmax` | Read latency | Random reads accepted |
+| --- | --- | --- | --- | --- | --- |
+| `banked_memory` | 4 | 4,004 | 718 MHz | 13 cycles or more | 94% |
+| `lvt_memory_pipelined` | 28 | 5,558 | 718 MHz | 2 cycles | 100% |
+| `xor_bram_memory_pipelined` | 64 | 2,048 | 383 MHz | 2 cycles | 100% |
+
+*Vivado 2026.2 on a Kintex UltraScale+ KU3P-3, after place and route (`make synth` with `MPM_RUN_IMPL=1`). 718 MHz is the limit of the BRAMs. The last column is simulated, with every port trying to read a random address in every cycle.*
+
+- **More or fewer ports:** with random reads, ports can send in 97% of the cycles with 4 ports, and in 92% with 16. The crossbar grows with the square of the number of ports.
+- **More reads in flight:** `REORDER_DEPTH=64` raises the 94% to 98%, for about 5% more LUTs.
+- **Worst case:** if every port keeps using the same bank, the whole memory handles only 2 requests per cycle. Address patterns that step by a multiple of `PORTS / 2` do this.
+
+| Port | Meaning |
+| --- | --- |
+| `addr`, `d`, `rd_en`, `wr_en` | Request of each port: a read, a write, or nothing. A port cannot read and write in the same cycle. |
+| `full` | The port must not send a request in this cycle. |
+| `valid`, `q` | Read data, for one cycle. Each port gets it in the order in which it sent its reads. |
+| `stall` | Holds read data back: `valid` stays low in the cycle after `stall` is high. |
+| `rst` | One cycle is enough. All `full` signals then stay high for about `2 * REORDER_DEPTH` cycles while the queues start up. FPGAs also do this when they power up. The reset drops requests that are still waiting but does not clear the memory. |
+
+| Parameter | Default | Values |
+| --- | --- | --- |
+| `WIDTH` | 32 | Any |
+| `DEPTH` | 1024 | Power of 2, at least `2 * PORTS` |
+| `PORTS` | 8 | Power of 2, at least 4 |
+| `REORDER_DEPTH` | 32 | Reads in flight per port: power of 2, at least 4 |
+| `FIFO_DEPTH` | 32 | Length of the queues in the crossbars: power of 2, at least 8 |
+
+**When two ports use the same address:**
+
+- A port always sees its own writes: a read returns the last value the port wrote before it, or something newer.
+- Another port can still read the old value many cycles after a write, because the write may be waiting in a queue. There is no fixed limit.
+- To be sure that a write has arrived, read it back on the port that wrote it. Once `valid` returns the new value, every read that any port sends from then on sees it too.
+- Two ports must not write the same address unless the first write has been read back before the second is sent, even if the writes are many cycles apart. They can otherwise arrive in either order. If they arrive in the same cycle, the stored value is undefined, and simulations stop with an error.
+
 ### Supporting Primitives & Synthesis Wrappers
 
 - [`rtl/simple_dual_port_memory.sv`](rtl/simple_dual_port_memory.sv): Generic synchronous simple dual-port RAM.
 - [`rtl/simple_dual_port_memory_wrapper.sv`](rtl/simple_dual_port_memory_wrapper.sv): Adds read-during-write bypass forwarding around `simple_dual_port_memory`.
 - [`rtl/simple_dual_port_memory_xilinx.sv`](rtl/simple_dual_port_memory_xilinx.sv): Xilinx `xpm_memory_sdpram` wrapper selected via `USE_XPM=1` on BRAM XOR modules for Vivado flows.
 - [`rtl/simple_distributed_ram.sv`](rtl/simple_distributed_ram.sv): Synchronous write / combinational read distributed RAM primitive.
-- [`rtl/dual_port_memory.sv`](rtl/dual_port_memory.sv): True dual-port RAM primitive for LVT data banks.
+- [`rtl/dual_port_memory.sv`](rtl/dual_port_memory.sv): True dual-port RAM primitive for LVT data banks and the banks of `banked_memory`.
 - [`syn/`](syn/): Scripted non-project Vivado flow ([`syn/synth.tcl`](syn/synth.tcl)), serialized shift-register I/O wrappers (`*_syn.sv`), and synthesis documentation ([`syn/README.md`](syn/README.md)).
 
 ## Simulation & Linting
@@ -124,7 +165,7 @@ Run all SystemVerilog testbenches in parallel (compiled with `verilator -Wall --
 make -j sim
 ```
 
-One of them, `random_traffic_tb`, uses every port in every cycle and checks each read against a reference model.
+Two of them send random traffic to every port. `random_traffic_tb` checks each read against a reference model, and `banked_memory_tb` checks the ordering rules of `banked_memory` and how often its ports have to wait.
 
 To emit compressed FST waveforms under `build/` for debugging, from all testbenches or just one:
 
@@ -133,7 +174,7 @@ make -j TRACE=1 sim
 make TRACE=1 run_xor_memory_tb
 ```
 
-Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's simulator instead. This runs `random_traffic_tb` on every memory, using XPM where it is an option (set `VIVADO` to the path of `vivado` if it is not on your `PATH`):
+Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's simulator instead. This runs `random_traffic_tb`, which covers every memory except `banked_memory`, using XPM where it is an option (set `VIVADO` to the path of `vivado` if it is not on your `PATH`):
 
 ```sh
 make sim_xpm
@@ -167,7 +208,7 @@ make clean
 
 ### Open-Source Synthesis (`sv2v` + `yosys`)
 
-Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 8 top-level RTL modules:
+Convert SystemVerilog sources in [`rtl/mpm.f`](rtl/mpm.f) to Verilog-2005 with `sv2v` and run Yosys `synth_xilinx` with latch checks across all 9 top-level RTL modules:
 
 ```sh
 make synth_yosys

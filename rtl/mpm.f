@@ -10,3 +10,9 @@ rtl/xor_distributed_memory_pipelined.sv
 rtl/lvt_memory.sv
 rtl/lvt_asymmetric_memory.sv
 rtl/lvt_memory_pipelined.sv
+rtl/banked/banked_fifo.sv
+rtl/banked/banked_arbiter.sv
+rtl/banked/banked_crossbar.sv
+rtl/banked/banked_reorder_queue.sv
+rtl/banked/banked_memory_side.sv
+rtl/banked/banked_memory.sv
