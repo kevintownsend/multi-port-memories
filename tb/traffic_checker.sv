@@ -13,6 +13,7 @@ module traffic_checker #(
   // port wrote in the previous cycle, and a read one cycle after a write may return either value.
   parameter bit WRITE_DELAY = 0,
   parameter bit USE_XPM = 0,
+  parameter bit PIPELINED = 0,  // For the memories that have this parameter.
   parameter int CYCLES = 5000
 ) (
   input  logic clk,
@@ -33,7 +34,7 @@ module traffic_checker #(
   end else if (DUT == "xor_bram_memory_pipelined") begin : gen_dut
     xor_bram_memory_pipelined #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS), .USE_XPM(USE_XPM)) dut (.*);
   end else if (DUT == "xor_distributed_memory") begin : gen_dut
-    xor_distributed_memory #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
+    xor_distributed_memory #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS), .PIPELINED(PIPELINED)) dut (.*);
   end else if (DUT == "xor_distributed_memory_pipelined") begin : gen_dut
     xor_distributed_memory_pipelined #(.WIDTH(WIDTH), .DEPTH(DEPTH), .PORTS(PORTS)) dut (.*);
   end else if (DUT == "lvt_memory") begin : gen_dut
@@ -77,7 +78,8 @@ module traffic_checker #(
         .FULL_PORTS(FULL_PORTS),
         .WRITE_PORTS(WRITE_PORTS),
         .READ_PORTS(READ_PORTS),
-        .USE_XPM(USE_XPM)
+        .USE_XPM(USE_XPM),
+        .PIPELINED(PIPELINED)
       ) dut (.*);
     end else begin : gen_type
       lvt_asymmetric_memory #(
@@ -85,7 +87,8 @@ module traffic_checker #(
         .DEPTH(DEPTH),
         .FULL_PORTS(FULL_PORTS),
         .WRITE_PORTS(WRITE_PORTS),
-        .READ_PORTS(READ_PORTS)
+        .READ_PORTS(READ_PORTS),
+        .PIPELINED(PIPELINED)
       ) dut (.*);
     end
   end else begin : gen_dut
@@ -105,8 +108,8 @@ module traffic_checker #(
     for (int p = 0; p < PORTS; p++) begin
       if (p < FULL_PORTS || p >= WRITERS) begin
         if (q[p] !== expect_new[LATENCY][p] && q[p] !== expect_old[LATENCY][p]) begin
-          $fatal(1, "FAILED: %s F=%0d W=%0d R=%0d XPM=%0d port %0d expected %h, got %h", DUT, FULL_PORTS, WRITE_PORTS,
-                 READ_PORTS, USE_XPM, p, expect_new[LATENCY][p], q[p]);
+          $fatal(1, "FAILED: %s F=%0d W=%0d R=%0d XPM=%0d PIPELINED=%0d port %0d expected %h, got %h", DUT, FULL_PORTS,
+                 WRITE_PORTS, READ_PORTS, USE_XPM, PIPELINED, p, expect_new[LATENCY][p], q[p]);
         end
       end
     end

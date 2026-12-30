@@ -4,7 +4,8 @@ module xor_asymmetric_memory #(
   parameter FULL_PORTS = 2,
   parameter WRITE_PORTS = 2,
   parameter READ_PORTS = 2,
-  parameter bit USE_XPM = 0
+  parameter bit USE_XPM = 0,
+  parameter bit PIPELINED = 0
 ) (
   input  logic                     clk,
   input  logic [$clog2(DEPTH)-1:0] full_addr[FULL_PORTS-1:0],
@@ -59,8 +60,19 @@ module xor_asymmetric_memory #(
   // and the design has this module both inside a wrapper and on its own.
   logic [WIDTH-1:0] full_result[FULL_PORTS-1:0];
   logic [WIDTH-1:0] read_result[READ_PORTS-1:0];
-  assign full_q = full_result;
-  assign read_q = read_result;
+
+  // PIPELINED registers the outputs, which adds a cycle to reads. Writes are not affected.
+  generate
+    if (PIPELINED) begin : gen_output_registers
+      always_ff @(posedge clk) begin
+        full_q <= full_result;
+        read_q <= read_result;
+      end
+    end else begin : gen_no_output_registers
+      assign full_q = full_result;
+      assign read_q = read_result;
+    end
+  endgenerate
 
   always_comb begin
     for (int f = 0; f < FULL_PORTS; f++) begin
