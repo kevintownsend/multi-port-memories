@@ -1,18 +1,20 @@
 cff-version: 1.2.0
 message: "If you use this software or architecture in your research, please cite the accompanying paper."
-title: "XOR and LVT Multi-Port Memory (xor-lvt-mpm)"
+title: "Multi-Port Memories for FPGAs"
 type: software
 authors:
   - family-names: Townsend
     given-names: Kevin
 license: Apache-2.0
-repository-code: "https://github.com/kevintownsend/xor-lvt-mpm"
+repository-code: "https://github.com/kevintownsend/multi-port-memories"
 keywords:
   - fpga
   - systemverilog
   - multi-port-memory
   - xor-memory
   - live-value-table
+  - multi-pumping
+  - memory-banking
 preferred-citation:
   type: conference-paper
   title: "Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods"

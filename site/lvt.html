@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live value tables: multi-port memory for FPGAs</title>
 <meta name="description" content="How a live value table turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<link rel="canonical" href="https://krtownsend.com/multi-port-memories/lvt.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Live value tables: multi-port memory for FPGAs">
+<meta property="og:description" content="How a live value table turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<meta property="og:url" content="https://krtownsend.com/multi-port-memories/lvt.html">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -90,7 +96,7 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_memory.sv"><code>lvt_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_asymmetric_memory.sv"><code>lvt_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
+<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/multi-port-memories/blob/main/rtl/lvt_memory.sv"><code>lvt_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/multi-port-memories/blob/main/rtl/lvt_asymmetric_memory.sv"><code>lvt_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
 <ul class="refs">
   <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Introduced the live value table.</li>
   <li>J. Choi et al., <a href="https://doi.org/10.1109/FCCM.2012.13">Impact of Cache Architecture and Interface on Performance and Area of FPGA-Based Processor/Parallel-Accelerator Systems</a>, FCCM 2012. Shared one true dual-port bank between each pair of full ports.</li>
@@ -98,6 +104,7 @@
   <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Built the table from a bidirectional XOR memory.</li>
 </ul>
 </main>
+<footer>By <a href="https://krtownsend.com/">Kevin Townsend</a>. The code and these pages are on <a href="https://github.com/kevintownsend/multi-port-memories">GitHub</a>. Found a mistake? <a href="https://github.com/kevintownsend/multi-port-memories/issues">Open an issue</a>.</footer>
 <script src="common.js"></script>
 <script src="lvt.js"></script>
 </body>
