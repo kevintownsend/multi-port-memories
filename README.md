@@ -6,6 +6,42 @@ Parameterized multi-port memory architectures in SystemVerilog using bidirection
 
 > **Relationship to the FPGA '26 paper:** This repository continues the code from [`mpm`](https://github.com/kevintownsend/mpm), the repository cited by the paper below. `mpm` stays as the paper's companion, with the code as published under its [`fpga26`](https://github.com/kevintownsend/mpm/tree/fpga26) tag. Development happens here, so this code is not tied to reproducing the paper's exact implementation.
 
+## Scope
+
+This repository aims to be the one place to start with multi-port memories for FPGAs. It has one good design for each main method, not every variation.
+
+| Method | Main design | Variations here today |
+| --- | --- | --- |
+| XOR | [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `xor_memory` (wrapper), `xor_bram_memory_pipelined` |
+| XOR in LUT RAM | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `xor_distributed_memory_pipelined` |
+| Live value table (LVT) | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `lvt_memory` (wrapper), `lvt_memory_pipelined` |
+| Banking | *Planned:* the [crossbar with dual-port banks](https://github.com/kevintownsend/banked-mpm/blob/main/rtl/dp_fully_connected_multi_port_memory.sv) from `banked-mpm` | None |
+| Multi-pumping | *Planned:* one small wrapper | None |
+
+`xor_memory` and `lvt_memory` are thin wrappers that give the main design only full ports, so they add no second copy of the logic. The pipelined variations are still separate designs with only full ports. Each one stays until the main design has an option that does the same job just as well.
+
+### What gets added
+
+A new design has to meet all three of these:
+
+1. **It offers a better trade-off.** For a realistic mix of ports, measurements show that no design here matches it on BRAMs, LUTs, clock speed, latency, and waiting all at once.
+2. **It is more than a variation.** If it differs from a design here by one choice, such as an extra pipeline stage, it becomes a parameter of that design.
+3. **It is tested like the rest.** It has a self-checking testbench, passes the lint and synthesis checks in CI, and documents what happens when two ports use the same address.
+
+Combinations, such as an LVT with multi-pumped BRAMs, are explained but not built. The pages in [`site/`](site/) show how the methods work and what they cost.
+
+### Two kinds of memory
+
+- **Every port, every cycle:** XOR, LVT, and multi-pumping. No port ever waits, and reads take a fixed number of cycles.
+- **Ports may wait:** banking. Ports need a handshake, reads take a varying number of cycles, and a write may not be visible to other ports right away.
+
+One cannot simply replace the other, so banked designs will get their own folder, tests, and README section.
+
+### What lives elsewhere
+
+- [`banked-mpm`](https://github.com/kevintownsend/banked-mpm): the other banked designs, including the omega networks for 16 ports or more, and experiments.
+- [`mpm`](https://github.com/kevintownsend/mpm): the companion to the FPGA '26 paper, with the code as published.
+
 ## Background & Synthesis Results
 
 The architectures were introduced in:
@@ -18,7 +54,7 @@ The architectures were introduced in:
 
 ![Generalized bidirectional multi-port XOR memory architecture with 2 full ports, 2 write-only ports, and 2 read-only ports](doc/xor_architecture.png)
 
-*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) and [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) modules supporting any `(FULL_PORTS, WRITE_PORTS, READ_PORTS)` mix with at least one port of each type. With `F` full, `W` write-only, and `R` read-only ports, the LVT version uses `F(F - 1)/2 + FW + R(F + W)` data BRAMs: `13` for the configuration shown.*
+*Generalized XOR memory architecture (`2` full, `2` write-only, and `2` read-only ports using `22` RAMs). The repository provides symmetric bidirectional modules (`FULL PORTS = PORTS`, using `PORTS²` RAMs for XOR and `PORTS*(PORTS-1)/2` data BRAMs for LVT) alongside the generalized asymmetric [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) and [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) modules supporting any mix of `(FULL_PORTS, WRITE_PORTS, READ_PORTS)`. With `F` full, `W` write-only, and `R` read-only ports, the LVT version uses `F(F - 1)/2 + FW + R(F + W)` data BRAMs: `13` for the configuration shown.*
 
 - **Vivado Synthesis Summary from the Manuscript** (`WIDTH = 32`, `DEPTH = 1024`, targeting an AMD Virtex UltraScale+ HBM VU47P-3; 16- and 32-port designs wrapped with serialized I/O in [`syn/`](syn/)):
 
@@ -44,17 +80,17 @@ All symmetric multi-port modules share a uniform port interface:
 
 They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults are 8 ports or fewer so that tool runs stay short; larger port counts can take synthesis tools much longer.
 
-`xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1, and have separate `full_*`, `write_*`, and `read_*` ports.
+`xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, and have separate `full_*`, `write_*`, and `read_*` ports. Any of the three can be 0, as long as at least two ports can write and at least one can read. For a count of 0, SystemVerilog still makes a port array of two unused elements, `[-1:0]`; [`xor_memory`](rtl/xor_memory.sv) shows how to connect them.
 
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
-| [`xor_memory`](rtl/xor_memory.sv) | `simple_dual_port_memory_wrapper` (`USE_XPM=0`) or `simple_dual_port_memory_xilinx` (`USE_XPM=1`) | 1 cycle | Buffered write with same-cycle write forwarding |
-| [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 1 cycle | Any mix of `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, each at least 1 (`(W + F)(W + F + R) - W` RAMs) |
+| [`xor_memory`](rtl/xor_memory.sv) | `xor_asymmetric_memory` | 1 cycle | Wrapper for `xor_asymmetric_memory` with only full ports (`PORTS²` RAMs) |
+| [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `simple_dual_port_memory_wrapper` (`USE_XPM=0`) or `simple_dual_port_memory_xilinx` (`USE_XPM=1`) | 1 cycle | Any mix of `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS` (`(W + F)(W + F + R) - W` RAMs); buffered write with same-cycle write forwarding |
 | [`xor_bram_memory_pipelined`](rtl/xor_bram_memory_pipelined.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 2 cycles | Registered output stage for BRAM timing closure |
 | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `simple_distributed_ram` | 0 cycles (comb.) | Synchronous write, combinational read |
 | [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `simple_distributed_ram` | 2 cycles | Pipelined read/write path; [writes take an extra cycle](#read-and-write-rules) |
-| [`lvt_memory`](rtl/lvt_memory.sv) | `dual_port_memory` + `xor_distributed_memory` | 1 cycle | XOR-based LVT index with BRAM bank storage |
-| [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
+| [`lvt_memory`](rtl/lvt_memory.sv) | `lvt_asymmetric_memory` | 1 cycle | Wrapper for `lvt_asymmetric_memory` with only full ports (`PORTS*(PORTS-1)/2` data BRAMs) |
+| [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, XOR-based LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
 | [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `dual_port_memory` + `xor_distributed_memory_pipelined` | 2 cycles | Pipelined LVT + registered bank outputs; [writes take an extra cycle](#read-and-write-rules) |
 
 ### Read and Write Rules
@@ -95,7 +131,7 @@ make -j TRACE=1 sim
 make TRACE=1 run_xor_memory_tb
 ```
 
-Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's simulator instead (set `VIVADO` to the path of `vivado` if it is not on your `PATH`):
+Verilator has no copy of AMD's XPM library, so `USE_XPM=1` is tested in Vivado's simulator instead. This runs `random_traffic_tb` on every memory, using XPM where it is an option (set `VIVADO` to the path of `vivado` if it is not on your `PATH`):
 
 ```sh
 make sim_xpm

@@ -18,14 +18,19 @@ module xor_asymmetric_memory #(
   output logic [WIDTH-1:0]         read_q[READ_PORTS-1:0]
 );
 
-  if (FULL_PORTS < 1) begin : gen_check_full_ports
-    $error("FULL_PORTS (%0d) must be at least 1", FULL_PORTS);
+  if (FULL_PORTS < 0 || WRITE_PORTS < 0 || READ_PORTS < 0) begin : gen_check_ports
+    $error(
+      "FULL_PORTS (%0d), WRITE_PORTS (%0d) and READ_PORTS (%0d) must not be negative",
+      FULL_PORTS,
+      WRITE_PORTS,
+      READ_PORTS
+    );
   end
-  if (WRITE_PORTS < 1) begin : gen_check_write_ports
-    $error("WRITE_PORTS (%0d) must be at least 1", WRITE_PORTS);
+  if (FULL_PORTS + WRITE_PORTS < 2) begin : gen_check_writers
+    $error("FULL_PORTS + WRITE_PORTS (%0d) must be at least 2", FULL_PORTS + WRITE_PORTS);
   end
-  if (READ_PORTS < 1) begin : gen_check_read_ports
-    $error("READ_PORTS (%0d) must be at least 1", READ_PORTS);
+  if (FULL_PORTS + READ_PORTS < 1) begin : gen_check_readers
+    $error("FULL_PORTS + READ_PORTS (%0d) must be at least 1", FULL_PORTS + READ_PORTS);
   end
   if (DEPTH < 2) begin : gen_check_depth
     $error("DEPTH (%0d) must be at least 2", DEPTH);
@@ -49,6 +54,13 @@ module xor_asymmetric_memory #(
 
   logic [WIDTH-1:0] ram_output[NUM_ROWS-1:0][NUM_COLS-1:0];
   logic [WIDTH-1:0] partial_xor_input[NUM_ROWS-1:0];
+
+  // Vivado's simulator sometimes never updates the outputs if the always_comb below sets them directly
+  // and the design has this module both inside a wrapper and on its own.
+  logic [WIDTH-1:0] full_result[FULL_PORTS-1:0];
+  logic [WIDTH-1:0] read_result[READ_PORTS-1:0];
+  assign full_q = full_result;
+  assign read_q = read_result;
 
   always_comb begin
     for (int f = 0; f < FULL_PORTS; f++) begin
@@ -84,12 +96,12 @@ module xor_asymmetric_memory #(
       end
     end
     for (int f = 0; f < FULL_PORTS; f++) begin
-      full_q[f] = partial_xor_input[f] ^ ram_output[f][f];
+      full_result[f] = partial_xor_input[f] ^ ram_output[f][f];
     end
     for (int r = 0; r < READ_PORTS; r++) begin
-      read_q[r] = '0;
+      read_result[r] = '0;
       for (int j = 0; j < NUM_ROWS; j++) begin
-        read_q[r] = read_q[r] ^ ram_output[j][NUM_ROWS+r];
+        read_result[r] = read_result[r] ^ ram_output[j][NUM_ROWS+r];
       end
     end
   end

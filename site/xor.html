@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOR memories: multi-port memory for FPGAs</title>
+<meta name="description" content="How XOR turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html">Banking</a> <a href="multipumping.html">Multi-pumping</a> <a href="lvt.html">Live value table</a> <a href="xor.html" aria-current="page">XOR</a></nav></header>
+<main>
+<h1>XOR memory</h1>
+<p class="lead">Split every value across the writers’ banks, so that XORing the banks together always gives the newest value.</p>
+
+<h2>The problem: more than one writer</h2>
+<p>An FPGA block RAM has only two ports. Giving each writer its own bank lets them all write at once, but then the banks disagree, and a reader has to know which one is current. A <a href="lvt.html">live value table</a> keeps a record of who wrote last. XOR needs no record at all.</p>
+<p>It rests on one fact: XORing with the same value twice cancels out.</p>
+<p class="formula"><var>new</var> ⊕ <var>old</var> ⊕ <var>old</var> = <var>new</var></p>
+<p>So a writer does not store its value directly. It first looks up what the other writers’ banks hold at that address, and stores its value XORed with that. When a reader XORs all the banks together, <strong>everything old cancels and the new value is left</strong>.</p>
+
+<h2>Step through it</h2>
+<p>This is the same sequence as on the live value table page: two writers, two readers, four addresses. The values are hex digits, so A is 1010 in binary and C is 1100. Color shows whose bank it is. A solid outline marks a value being looked up, and a dashed one marks a value being replaced.</p>
+
+<figure id="stepper" aria-label="Step-through example">
+  <div class="step-head">
+    <div><span id="cycle" class="cycle"></span><p id="say" aria-live="polite"></p></div>
+    <div class="controls">
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button" class="primary">Next cycle</button>
+    </div>
+  </div>
+  <div class="scroll"><table class="mem" id="mem"></table></div>
+  <div class="outs" id="outs"></div>
+  <noscript>This example needs JavaScript.</noscript>
+</figure>
+
+<p>Notice the last two columns. Each writer needs a bank of its own just to look up the other writer’s data. Those extra banks are what XOR pays instead of a table.</p>
+
+<h2>How many block RAMs?</h2>
+<p>Every port needs to look up what the other writers stored, even a port that only writes. Each bank has one writer and one port looking things up, so simple dual-port banks are enough.</p>
+<ul>
+  <li><strong>Read-only ports</strong> need one bank per writer.</li>
+  <li><strong>Write-only ports</strong> need one bank per <em>other</em> writer.</li>
+  <li><strong>Full ports</strong> need one bank per writer, including themselves. The same lookup serves the read and the write, because both use the same address.</li>
+</ul>
+<p>Choose your ports and see which banks you need. The ports looking data up are rows, and writers are columns.</p>
+
+<figure id="calc" aria-label="Bank calculator">
+  <div class="calc-in">
+    <label>Full <output id="Fo"></output><input type="range" id="F" min="0" max="6" value="2"></label>
+    <label>Write-only <output id="Wo"></output><input type="range" id="W" min="0" max="4" value="2"></label>
+    <label>Read-only <output id="Ro"></output><input type="range" id="R" min="0" max="4" value="2"></label>
+  </div>
+  <div class="presets">Try <button type="button" data-p="2,2,2">2 full, 2 write, 2 read</button> <button type="button" data-p="6,0,0">6 full</button> <button type="button" data-p="0,2,4">2 write, 4 read</button></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <p class="key"><span><i class="sw tdp"></i>Bank used for reads</span> <span><i class="sw sdp"></i>Bank used only to compute writes</span> <span><i class="sw own"></i>No bank needed</span></p>
+  <p id="total" class="total" aria-live="polite"></p>
+</figure>
+
+<p>With <var>F</var> full, <var>W</var> write-only and <var>R</var> read-only ports, that is:</p>
+<p class="formula">(<var>F</var> + <var>W</var>)(<var>F</var> + <var>W</var> + <var>R</var>) − <var>W</var></p>
+<p>With only full ports, that is <var>F</var>²: 8 ports need 64 banks, where a live value table needs 28.</p>
+<p class="note">These are banks, not always block RAMs. A 32-bit by 1024-word bank fits in one 36&nbsp;Kb block RAM; wider or deeper banks need several.</p>
+
+<h2>What it costs</h2>
+<p>XOR trades block RAM for logic: more banks, but no table. This is the comparison with a live value table for the same ports:</p>
+<div class="scroll"><table class="data">
+  <caption>2 full, 2 write-only and 2 read-only ports, 32 bits × 1024 words. Vivado synthesis for a Virtex UltraScale+ VU47P-3, using plain RTL memories.</caption>
+  <thead><tr><th scope="col">Design</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th></tr></thead>
+  <tbody><tr><th scope="row">XOR</th><td>22</td><td>604</td></tr><tr><th scope="row">LVT</th><td>13</td><td>1,548</td></tr></tbody>
+</table></div>
+<p>The XOR design’s logic is the XOR gates plus some forwarding, explained next. It grows with word width and port count, but hardly with depth. The table in an LVT memory does grow with depth.</p>
+
+<h3>Writes take two steps</h3>
+<p>A writer has to look up the other banks before it can store anything, and a block RAM takes a cycle to answer. So the write reaches the banks one cycle late. If a port looks up the same address in that cycle, the bank must hand over the value being written instead of the one it holds. That forwarding logic keeps the delay invisible from outside, which is why the example above can ignore it.</p>
+
+<h2>When two ports use the same address</h2>
+<dl>
+  <dt>One writes while another reads</dt><dd>In this project’s <code>xor_memory</code>, the reader gets the old value and sees the new one from the next cycle. Cycle 5 above shows this.</dd>
+  <dt>Two write it in the same cycle</dt><dd>Not allowed, and the result is worse than one writer losing. Each writer cancels data that the other is replacing, so the address reads back as a mix of old and new that nobody wrote. It stays wrong until the next write.</dd>
+</dl>
+<p class="note"><strong>Starting contents matter.</strong> The banks must XOR to the value you want at power-up. All zeros gives zero. To start with other data, put it in one writer’s banks and leave the rest at zero.</p>
+
+<h2>When to use it</h2>
+<ul>
+  <li><strong>Good fit:</strong> deep memories, where an LVT’s table gets large, and designs with block RAM to spare.</li>
+  <li><strong>Look elsewhere:</strong> many full or write-only ports, where the number of banks grows with the square of the ports.</li>
+</ul>
+
+<h2>Code and sources</h2>
+<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/xor_memory.sv"><code>xor_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/xor_asymmetric_memory.sv"><code>xor_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
+<ul class="refs">
+  <li>C. E. LaForest, M. G. Liu, E. R. Rapati and J. G. Steffan, <a href="https://doi.org/10.1145/2145694.2145730">Multi-Ported Memories for FPGAs via XOR</a>, FPGA 2012. Introduced the XOR design, with separate read and write ports.</li>
+  <li>C. E. LaForest et al., <a href="https://doi.org/10.1145/2629629">Composing Multi-Ported Memories on FPGAs</a>, ACM TRETS 2014. Compares XOR and LVT memories.</li>
+  <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Extended XOR memories to any mix of full, write-only and read-only ports.</li>
+</ul>
+</main>
+<script src="common.js"></script>
+<script src="xor.js"></script>
+</body>
+</html>

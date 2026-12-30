@@ -17,14 +17,19 @@ module lvt_asymmetric_memory #(
   output logic [WIDTH-1:0]         read_q[READ_PORTS-1:0]
 );
 
-  if (FULL_PORTS < 1) begin : gen_check_full_ports
-    $error("FULL_PORTS (%0d) must be at least 1", FULL_PORTS);
+  if (FULL_PORTS < 0 || WRITE_PORTS < 0 || READ_PORTS < 0) begin : gen_check_ports
+    $error(
+      "FULL_PORTS (%0d), WRITE_PORTS (%0d) and READ_PORTS (%0d) must not be negative",
+      FULL_PORTS,
+      WRITE_PORTS,
+      READ_PORTS
+    );
   end
-  if (WRITE_PORTS < 1) begin : gen_check_write_ports
-    $error("WRITE_PORTS (%0d) must be at least 1", WRITE_PORTS);
+  if (FULL_PORTS + WRITE_PORTS < 2) begin : gen_check_writers
+    $error("FULL_PORTS + WRITE_PORTS (%0d) must be at least 2", FULL_PORTS + WRITE_PORTS);
   end
-  if (READ_PORTS < 1) begin : gen_check_read_ports
-    $error("READ_PORTS (%0d) must be at least 1", READ_PORTS);
+  if (FULL_PORTS + READ_PORTS < 1) begin : gen_check_readers
+    $error("FULL_PORTS + READ_PORTS (%0d) must be at least 1", FULL_PORTS + READ_PORTS);
   end
   if (DEPTH < 2) begin : gen_check_depth
     $error("DEPTH (%0d) must be at least 2", DEPTH);
@@ -123,8 +128,14 @@ module lvt_asymmetric_memory #(
   //   FW          true dual-port, one per full port and write-only port
   //   R(F + W)    simple dual-port, one per read-only port and writer
   // Entry [p][w] of the outputs is what port p reads when writer w wrote the address last.
-  logic [WIDTH-1:0] full_bank_output[FULL_PORTS-1:0][NUM_WRITERS-1:0];
-  logic [WIDTH-1:0] read_bank_output[READ_PORTS-1:0][NUM_WRITERS-1:0];
+  logic [WIDTH-1:0] bank_output[NUM_PORTS-1:0][NUM_WRITERS-1:0];
+
+  // Vivado's simulator sometimes never updates the outputs if the always_comb below sets them directly
+  // and the design has this module both inside a wrapper and on its own.
+  logic [WIDTH-1:0] full_result[FULL_PORTS-1:0];
+  logic [WIDTH-1:0] read_result[READ_PORTS-1:0];
+  assign full_q = full_result;
+  assign read_q = read_result;
 
   generate
     for (gi = 0; gi < FULL_PORTS; gi++) begin : gen_full_port
@@ -138,11 +149,11 @@ module lvt_asymmetric_memory #(
             .addr_a(addr[gi]),
             .en_a(en[gi]),
             .d_a(d[gi]),
-            .q_a(full_bank_output[gi][gj]),
+            .q_a(bank_output[gi][gj]),
             .addr_b(addr[gj]),
             .en_b(en[gj]),
             .d_b(d[gj]),
-            .q_b(full_bank_output[gj][gi])
+            .q_b(bank_output[gj][gi])
           );
         end else if (gj >= FULL_PORTS) begin : gen_full_write_bank
           logic [WIDTH-1:0] bank_q;
@@ -164,16 +175,20 @@ module lvt_asymmetric_memory #(
             .d_b(d[gj]),
             .q_b(unused_q)
           );
-          assign full_bank_output[gi][gj] = bank_q;
-          if (gj == FULL_PORTS) begin : gen_own_writes
-            // A full port writes all of its banks, so any of them holds its own last write.
-            assign full_bank_output[gi][gi] = bank_q;
-          end
+          assign bank_output[gi][gj] = bank_q;
+        end else if (gj == gi) begin : gen_no_bank
+          assign bank_output[gi][gj] = '0;
         end
       end
     end
 
-    for (gi = 0; gi < READ_PORTS; gi++) begin : gen_read_port
+    for (gi = FULL_PORTS; gi < NUM_WRITERS; gi++) begin : gen_write_port
+      for (gj = 0; gj < NUM_WRITERS; gj++) begin : gen_writer
+        assign bank_output[gi][gj] = '0;  // Write-only ports have no read output.
+      end
+    end
+
+    for (gi = NUM_WRITERS; gi < NUM_PORTS; gi++) begin : gen_read_port
       for (gj = 0; gj < NUM_WRITERS; gj++) begin : gen_writer
         simple_dual_port_memory #(
           .WIDTH(WIDTH),
@@ -183,8 +198,8 @@ module lvt_asymmetric_memory #(
           .addr_d(addr[gj]),
           .d(d[gj]),
           .en(en[gj]),
-          .addr_q(addr[NUM_WRITERS+gi]),
-          .q(read_bank_output[gi][gj])
+          .addr_q(addr[gi]),
+          .q(bank_output[gi][gj])
         );
       end
     end
@@ -192,10 +207,15 @@ module lvt_asymmetric_memory #(
 
   always_comb begin
     for (int f = 0; f < FULL_PORTS; f++) begin
-      full_q[f] = full_bank_output[f][full_index_buffered[f]];
+      if (full_index_buffered[f] == INDEX_WIDTH'(f)) begin
+        // A full port writes all of its banks, so any of them holds its own last write.
+        full_result[f] = bank_output[f][(f == 0) ? 1 : f - 1];
+      end else begin
+        full_result[f] = bank_output[f][full_index_buffered[f]];
+      end
     end
     for (int r = 0; r < READ_PORTS; r++) begin
-      read_q[r] = read_bank_output[r][read_index_buffered[r]];
+      read_result[r] = bank_output[NUM_WRITERS+r][read_index_buffered[r]];
     end
   end
 

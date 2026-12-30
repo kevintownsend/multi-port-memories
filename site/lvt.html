@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live value tables: multi-port memory for FPGAs</title>
+<meta name="description" content="How a live value table turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html">Banking</a> <a href="multipumping.html">Multi-pumping</a> <a href="lvt.html" aria-current="page">Live value table</a> <a href="xor.html">XOR</a></nav></header>
+<main>
+<h1>Live value table</h1>
+<p class="lead">Give every writer its own copy of the memory, and keep a small table that remembers whose copy is newest.</p>
+
+<h2>The problem: more than one writer</h2>
+<p>An FPGA block RAM has two ports. Extra <em>readers</em> are easy: give each one its own copy of the memory, and send every write to all the copies.</p>
+<p>Extra <em>writers</em> are harder. Two writers can each update their own copy, but then the copies disagree. A reader sees two different values for the same address and has to know which one is current. The live value table (LVT) answers exactly that question: for each address, <strong>who wrote here last?</strong></p>
+
+<h2>Step through it</h2>
+<p>This memory has two writers and two readers, and four addresses. Each reader has one copy per writer, so there are four banks. Color shows which writer a value came from, and gray values are out of date. A solid outline marks a value being read, and a dashed one marks a value being replaced.</p>
+
+<figure id="stepper" aria-label="Step-through example">
+  <div class="step-head">
+    <div><span id="cycle" class="cycle"></span><p id="say" aria-live="polite"></p></div>
+    <div class="controls">
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button" class="primary">Next cycle</button>
+    </div>
+  </div>
+  <div class="scroll"><table class="mem" id="mem"></table></div>
+  <div class="outs" id="outs"></div>
+  <noscript>This example needs JavaScript.</noscript>
+</figure>
+
+<p>Notice that a write never touches the other writer’s copies. The old value stays there, and the table simply stops pointing at it.</p>
+
+<h2>How many block RAMs?</h2>
+<p>Every reader needs to reach every writer’s data, so you need one bank for each reader and writer pair. That is where port types matter:</p>
+<ul>
+  <li><strong>Read-only and write-only ports</strong> each use one side of a bank.</li>
+  <li><strong>Full ports</strong> can read and write. A true dual-port block RAM lets two full ports share one bank, each reading what the other wrote.</li>
+</ul>
+<p>Choose your ports and see which banks are left. Readers are rows and writers are columns.</p>
+
+<figure id="calc" aria-label="Bank calculator">
+  <div class="calc-in">
+    <label>Full <output id="Fo"></output><input type="range" id="F" min="0" max="6" value="2"></label>
+    <label>Write-only <output id="Wo"></output><input type="range" id="W" min="0" max="4" value="2"></label>
+    <label>Read-only <output id="Ro"></output><input type="range" id="R" min="0" max="4" value="2"></label>
+  </div>
+  <div class="presets">Try <button type="button" data-p="2,2,2">2 full, 2 write, 2 read</button> <button type="button" data-p="6,0,0">6 full</button> <button type="button" data-p="0,2,4">2 write, 4 read</button></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <p class="key"><span><i class="sw tdp"></i>True dual-port bank</span> <span><i class="sw sdp"></i>Simple dual-port bank</span> <span><i class="sw own"></i>No extra bank</span></p>
+  <p id="total" class="total" aria-live="polite"></p>
+</figure>
+
+<p>With <var>F</var> full, <var>W</var> write-only and <var>R</var> read-only ports, that is:</p>
+<p class="formula"><var>F</var>(<var>F</var> − 1)/2 + <var>F</var><var>W</var> + <var>R</var>(<var>F</var> + <var>W</var>)</p>
+<p>A full port does not need a bank to read its own writes. Every bank it shares already holds a copy.</p>
+<p class="note">These are banks, not always block RAMs. A 32-bit by 1024-word bank fits in one 36&nbsp;Kb block RAM; wider or deeper banks need several.</p>
+
+<h2>What the table costs</h2>
+<p>The table is a multi-port memory too: every writer writes it and every reader reads it, all in the same cycle. It is affordable because it is narrow. It stores only a writer’s number, so four writers need 2 bits per address, however wide your data is.</p>
+<p>Three common ways to build it:</p>
+<ul>
+  <li><strong>Registers.</strong> Simple, but the logic grows quickly with depth.</li>
+  <li><strong>LUT RAM with XOR.</strong> A small XOR memory holds the table. This project does that.</li>
+  <li><strong>Block RAM.</strong> An invalidation-based table (I-LVT) saves logic at the cost of more block RAM.</li>
+</ul>
+<p>So an LVT memory trades logic for block RAM. Here is the mixed-port version against an <a href="xor.html">XOR memory</a> with the same ports:</p>
+<div class="scroll"><table class="data">
+  <caption>2 full, 2 write-only and 2 read-only ports, 32 bits × 1024 words. Vivado synthesis for a Virtex UltraScale+ VU47P-3, using plain RTL memories.</caption>
+  <thead><tr><th scope="col">Design</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th></tr></thead>
+  <tbody><tr><th scope="row">LVT</th><td>13</td><td>1,548</td></tr><tr><th scope="row">XOR</th><td>22</td><td>604</td></tr></tbody>
+</table></div>
+<p>Of the LVT design’s 1,548 LUTs, 1,344 are LUT RAM for the table. That part grows with depth, so LVT suits shallower memories best.</p>
+
+<h2>When two ports use the same address</h2>
+<dl>
+  <dt>One writes while another reads</dt><dd>The reader gets the old value, and sees the new one from the next cycle. Cycle 5 above shows this.</dd>
+  <dt>Two write it in the same cycle</dt><dd>Not allowed. The table has room for only one winner, so your design must prevent it.</dd>
+</dl>
+<p class="note"><strong>Check this in the netlist.</strong> The old value is only guaranteed if the block RAM is in read-first mode. When a write-only port left its side’s read output unused, Vivado chose a different mode, and reads of an address being written came back undefined. Simulating the RTL did not show it.</p>
+
+<h2>When to use it</h2>
+<ul>
+  <li><strong>Good fit:</strong> wide, fairly shallow memories, and designs short on block RAM.</li>
+  <li><strong>Look elsewhere:</strong> deep memories, where the table gets large, or many ports, where the output multiplexers slow the clock.</li>
+</ul>
+
+<h2>Code and sources</h2>
+<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_memory.sv"><code>lvt_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/lvt_asymmetric_memory.sv"><code>lvt_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
+<ul class="refs">
+  <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Introduced the live value table.</li>
+  <li>J. Choi et al., <a href="https://doi.org/10.1109/FCCM.2012.13">Impact of Cache Architecture and Interface on Performance and Area of FPGA-Based Processor/Parallel-Accelerator Systems</a>, FCCM 2012. Shared one true dual-port bank between each pair of full ports.</li>
+  <li>A. M. S. Abdelhadi and G. G. F. Lemieux, <a href="https://doi.org/10.1109/FCCM.2016.45">A Multi-Ported Memory Compiler Utilizing True Dual-Port BRAMs</a>, FCCM 2016. Mixed full, write-only and read-only ports.</li>
+  <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Built the table from a bidirectional XOR memory.</li>
+</ul>
+</main>
+<script src="common.js"></script>
+<script src="lvt.js"></script>
+</body>
+</html>

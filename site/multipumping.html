@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-pumping: multi-port memory for FPGAs</title>
+<meta name="description" content="How clocking a block RAM faster than your logic gives it more read and write ports, with a step-through example and a calculator.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Multi-port memories for FPGAs</a><nav aria-label="Methods"><a href="banking.html">Banking</a> <a href="multipumping.html" aria-current="page">Multi-pumping</a> <a href="lvt.html">Live value table</a> <a href="xor.html">XOR</a></nav></header>
+<main>
+<h1>Multi-pumping</h1>
+<p class="lead">Run the memory faster than the logic around it, and let its two ports take several turns in every cycle.</p>
+
+<h2>The problem: only two ports</h2>
+<p>An FPGA block RAM can do two things per clock cycle, one on each port. The <a href="lvt.html">live value table</a> and <a href="xor.html">XOR</a> designs get around this with more block RAMs. Multi-pumping keeps the block RAM and gives it more clock cycles.</p>
+<p>If the memory’s clock runs twice as fast as your logic, each port gets two turns per system cycle. Two ports with two turns each make <strong>four accesses, from one block RAM</strong>.</p>
+<figure class="timing"><div class="scroll"><svg viewBox="0 0 680 232" role="img" aria-labelledby="tt td"><title id="tt">Timing of a 2x pumped memory</title><desc id="td">In each system clock cycle the memory clock ticks twice. In the first half, ports A and B serve readers 0 and 1. In the second half they serve writers 0 and 1.</desc><text x="0" y="37">System clock</text><text x="0" y="87">Memory clock</text><text x="0" y="141">Port A</text><text x="0" y="189">Port B</text><path class="wave" d="M110 42V20h140V42h140V20h140V42h140"/><path class="wave" d="M110 92V70h70V92h70V70h70V92h70V70h70V92h70V70h70V92h70"/><rect class="rd0" x="112" y="118" width="136" height="38" rx="4"/><text class="mid" x="180" y="142">Reader 0</text><rect class="rd1" x="112" y="166" width="136" height="38" rx="4"/><text class="mid" x="180" y="190">Reader 1</text><rect class="wr0" x="252" y="118" width="136" height="38" rx="4"/><text class="mid" x="320" y="142">Writer 0</text><rect class="wr1" x="252" y="166" width="136" height="38" rx="4"/><text class="mid" x="320" y="190">Writer 1</text><rect class="rd0" x="392" y="118" width="136" height="38" rx="4"/><text class="mid" x="460" y="142">Reader 0</text><rect class="rd1" x="392" y="166" width="136" height="38" rx="4"/><text class="mid" x="460" y="190">Reader 1</text><rect class="wr0" x="532" y="118" width="136" height="38" rx="4"/><text class="mid" x="600" y="142">Writer 0</text><rect class="wr1" x="532" y="166" width="136" height="38" rx="4"/><text class="mid" x="600" y="190">Writer 1</text></svg></div><figcaption>Two system cycles of a 2× pumped block RAM serving two readers and two writers.</figcaption></figure>
+
+<h2>Step through it</h2>
+<p>This is the same sequence as on the other pages: two writers, two readers, four addresses. Color shows who wrote a value. A solid outline marks a value being read, and a dashed one marks a value being replaced.</p>
+
+<figure id="stepper" aria-label="Step-through example">
+  <div class="step-head">
+    <div><span id="cycle" class="cycle"></span><p id="say" aria-live="polite"></p></div>
+    <div class="controls">
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button" class="primary">Next cycle</button>
+    </div>
+  </div>
+  <div class="scroll"><table class="mem" id="mem"></table></div>
+  <div class="outs" id="outs"></div>
+  <noscript>This example needs JavaScript.</noscript>
+</figure>
+
+<p>There is one copy of the data, so nothing goes out of date and nothing has to be worked out. The order of the two halves is what matters: reading first gives readers the old value, just as if everything happened at once.</p>
+
+<h2>How many block RAMs?</h2>
+<p>A true dual-port block RAM pumped <var>M</var> times handles this many accesses per system cycle:</p>
+<p class="formula">2<var>M</var></p>
+<p>If your ports fit, one bank is enough and that is the whole design. Four full ports at 2×, for example, use all four.</p>
+
+<h3>When they do not fit: pump the banks, not the table</h3>
+<p>Pumping also combines with a <a href="lvt.html">live value table</a>. The slow part of an LVT memory is usually the table and the output multiplexers, so running those faster is a bad idea. <strong>Only the block RAMs get the fast clock.</strong> The table and multiplexers stay on the system clock.</p>
+<ol>
+  <li>Put your ports into groups of up to <var>M</var>. The ports in a group take turns, so each bank sees the group as one port.</li>
+  <li>Connect the groups with banks, just as an LVT memory connects ports.</li>
+  <li>The table records which <em>group</em> wrote last. It still needs a port for each of your ports, because it does not take turns.</li>
+</ol>
+<p>So the LVT formula still works. You count groups instead of ports. With <var>f</var> full, <var>w</var> write-only and <var>r</var> read-only groups:</p>
+<p class="formula"><var>f</var>(<var>f</var> − 1)/2 + <var>f</var><var>w</var> + <var>r</var>(<var>f</var> + <var>w</var>)</p>
+<p>A full group can hold any ports, and the other groups hold only their own type. With only full ports, you need <var>f</var> = <var>F</var>/<var>M</var> groups, rounded up. Eight full ports at 2× make 4 groups, so 4·3/2 = 6 banks instead of 28.</p>
+<p>Choose your ports and a memory clock. The calculator picks the grouping that needs the fewest banks. Each row is a group, and each turn is one tick of the block RAM clock.</p>
+
+<figure id="calc" aria-label="Bank calculator">
+  <div class="calc-in four">
+    <label>Full <output id="Fo"></output><input type="range" id="F" min="0" max="6" value="2"></label>
+    <label>Write-only <output id="Wo"></output><input type="range" id="W" min="0" max="4" value="2"></label>
+    <label>Read-only <output id="Ro"></output><input type="range" id="R" min="0" max="4" value="2"></label>
+    <label>Memory clock <output id="Mo"></output><input type="range" id="M" min="1" max="4" value="2"></label>
+  </div>
+  <div class="presets">Try <button type="button" data-p="2,2,2">2 full, 2 write, 2 read</button> <button type="button" data-p="6,0,0">6 full</button> <button type="button" data-p="0,2,4">2 write, 4 read</button></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <p class="key"><span><i class="sw tdp"></i>Can write</span> <span><i class="sw sdp"></i>Reads only</span> <span><i class="sw own"></i>Idle</span></p>
+  <p id="total" class="total" aria-live="polite"></p>
+</figure>
+
+<p>For comparison, with only full ports:</p>
+<div class="scroll"><table class="data">
+  <caption>Banks needed, from the formulas. A 32-bit by 1024-word bank fits in one 36&nbsp;Kb block RAM.</caption>
+  <thead><tr><th scope="col">Full ports</th><th scope="col">XOR</th><th scope="col">LVT</th><th scope="col">Pumped 2×</th><th scope="col">Pumped 4×</th></tr></thead>
+  <tbody><tr><th scope="row">4</th><td>16</td><td>6</td><td>1</td><td>1</td></tr><tr><th scope="row">8</th><td>64</td><td>28</td><td>6</td><td>1</td></tr></tbody>
+</table></div>
+
+<h2>What it costs</h2>
+<p><strong>Clock speed.</strong> This is the big one. Block RAMs have a maximum clock speed, and your logic can run at only 1/<var>M</var> of it, or less if the paths around them are slow. If your design already runs at more than half the block RAM’s limit, even 2× is out of reach.</p>
+<p><strong>A little logic.</strong> Multiplexers pick whose address and data go to the block RAM in each turn, and registers hold early results until the system cycle ends. These run on the fast clock, so keep them small and close to the block RAM.</p>
+<p><strong>Careful clocking.</strong> The two clocks need to come from the same PLL or clock manager, so their edges line up. Signals that cross between them may have only one fast cycle to arrive, so these paths are often the hardest to meet.</p>
+
+<h2>When two ports use the same address</h2>
+<dl>
+  <dt>One writes while another reads</dt><dd>It depends on whose turn comes first. With all reads before all writes, the reader gets the old value. Cycle 5 above shows this.</dd>
+  <dt>Two write it in the same cycle</dt><dd>With one bank and different turns, the later write wins. In the same turn, both ports of the block RAM write one address at once, and the result is undefined. The example above has both writers in one turn, so it must not happen there. With a table it is never allowed.</dd>
+</dl>
+<p class="note"><strong>Watch out with full ports.</strong> A full port reads and writes in a single turn, so not all reads can go first. With four full ports at 2×, ports 2 and 3 take their turn after ports 0 and 1 have written, and can see values from the same cycle. With a live value table it is less predictable still: the table is read before any of the cycle’s writes, but the bank it points to may already have changed, so the read can return either the old or the new value. Either design for that, or give every port a read turn and a write turn, which takes twice as many.</p>
+
+<h2>When to use it</h2>
+<ul>
+  <li><strong>Good fit:</strong> designs with a modest clock speed that need a few more ports, especially on big memories where extra copies are expensive.</li>
+  <li><strong>Look elsewhere:</strong> logic that already runs near the block RAM’s limit, or port counts that would need a high multiple.</li>
+</ul>
+
+<h2>Code and sources</h2>
+<p>The <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project does not have a multi-pumped memory yet, so this page has no measured results.</p>
+<ul class="refs">
+  <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Describes doing pairs of reads and then pairs of writes on a true dual-port block RAM, and measures pumping a whole LVT memory.</li>
+  <li>C. E. LaForest et al., <a href="https://doi.org/10.1145/2629629">Composing Multi-Ported Memories on FPGAs</a>, ACM TRETS 2014. Suggests, as future work, pumping only the block RAMs inside LVT and XOR memories.</li>
+  <li>J. Choi et al., <a href="https://doi.org/10.1109/FCCM.2012.13">Impact of Cache Architecture and Interface on Performance and Area of FPGA-Based Processor/Parallel-Accelerator Systems</a>, FCCM 2012. Builds multi-ported caches with double-pumped block RAMs.</li>
+</ul>
+</main>
+<script src="common.js"></script>
+<script src="multipumping.js"></script>
+</body>
+</html>

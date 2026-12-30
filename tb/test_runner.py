@@ -28,10 +28,12 @@ RTL_SOURCES = [
     RTL_DIR / "simple_dual_port_memory.sv",
     RTL_DIR / "simple_dual_port_memory_wrapper.sv",
     RTL_DIR / "xor_memory.sv",
+    RTL_DIR / "xor_asymmetric_memory.sv",
     RTL_DIR / "xor_bram_memory_pipelined.sv",
     RTL_DIR / "xor_distributed_memory.sv",
     RTL_DIR / "xor_distributed_memory_pipelined.sv",
     RTL_DIR / "lvt_memory.sv",
+    RTL_DIR / "lvt_asymmetric_memory.sv",
     RTL_DIR / "lvt_memory_pipelined.sv",
     TB_DIR / "cocotb_mpm_wrapper.sv",
 ]
