@@ -16,8 +16,8 @@ module random_traffic_tb #(
   localparam int READ_COUNTS[NUM_MIXES] = '{2, 1, 2, 4, 0, 0, 0, 0, 1, 4, 3, 0, 0, 0, 2, 1, 4};
 
   logic clk;
-  logic [NUM_COUNTS-1:0][5:0] symmetric_done;
-  logic [NUM_MIXES-1:0][1:0]  asymmetric_done;
+  logic [NUM_COUNTS-1:0][6:0] symmetric_done;
+  logic [NUM_MIXES-1:0][3:0]  asymmetric_done;
 
   initial begin
     clk = 1;
@@ -57,6 +57,10 @@ module random_traffic_tb #(
     traffic_checker #(
       .DUT("lvt_memory_pipelined"), .FULL_PORTS(PORTS), .LATENCY(2), .WRITE_DELAY(1)
     ) lvt_pipelined (.clk(clk), .done(symmetric_done[i][5]));
+
+    traffic_checker #(
+      .DUT("xor_distributed_memory"), .FULL_PORTS(PORTS), .LATENCY(2), .WRITE_DELAY(1), .PIPELINED(1)
+    ) xor_distributed_option (.clk(clk), .done(symmetric_done[i][6]));
   end
 
   for (genvar i = 0; i < NUM_MIXES; i++) begin : gen_asymmetric
@@ -76,6 +80,26 @@ module random_traffic_tb #(
       .READ_PORTS(READ_COUNTS[i]),
       .LATENCY(1)
     ) lvt_asymmetric (.clk(clk), .done(asymmetric_done[i][1]));
+
+    traffic_checker #(
+      .DUT("xor_asymmetric_memory"),
+      .FULL_PORTS(FULL_COUNTS[i]),
+      .WRITE_PORTS(WRITE_COUNTS[i]),
+      .READ_PORTS(READ_COUNTS[i]),
+      .LATENCY(2),
+      .USE_XPM(USE_XPM),
+      .PIPELINED(1)
+    ) xor_asymmetric_pipelined (.clk(clk), .done(asymmetric_done[i][2]));
+
+    traffic_checker #(
+      .DUT("lvt_asymmetric_memory"),
+      .FULL_PORTS(FULL_COUNTS[i]),
+      .WRITE_PORTS(WRITE_COUNTS[i]),
+      .READ_PORTS(READ_COUNTS[i]),
+      .LATENCY(2),
+      .WRITE_DELAY(1),
+      .PIPELINED(1)
+    ) lvt_asymmetric_pipelined (.clk(clk), .done(asymmetric_done[i][3]));
   end
 
   initial begin

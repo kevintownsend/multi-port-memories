@@ -12,13 +12,13 @@ This repository aims to be the one place to start with multi-port memories for F
 
 | Method | Main design | Variations here today |
 | --- | --- | --- |
-| XOR | [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `xor_memory` (wrapper), `xor_bram_memory_pipelined` |
-| XOR in LUT RAM | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `xor_distributed_memory_pipelined` |
-| Live value table (LVT) | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `lvt_memory` (wrapper), `lvt_memory_pipelined` |
+| XOR | [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `xor_memory` and `xor_bram_memory_pipelined` (wrappers) |
+| XOR in LUT RAM | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `xor_distributed_memory_pipelined` (wrapper) |
+| Live value table (LVT) | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `lvt_memory` and `lvt_memory_pipelined` (wrappers) |
 | Banking | *Planned:* the [crossbar with dual-port banks](https://github.com/kevintownsend/banked-mpm/blob/main/rtl/dp_fully_connected_multi_port_memory.sv) from `banked-mpm` | None |
 | Multi-pumping | *Planned:* one small wrapper | None |
 
-`xor_memory` and `lvt_memory` are thin wrappers that give the main design only full ports, so they add no second copy of the logic. The pipelined variations are still separate designs with only full ports. Each one stays until the main design has an option that does the same job just as well.
+The wrappers only set parameters of the main design: which ports it has, and whether it is pipelined. They add no second copy of the logic.
 
 ### What gets added
 
@@ -82,22 +82,24 @@ They are parameterized by `WIDTH`, `DEPTH`, and `PORTS` (`PORTS >= 2`). Defaults
 
 `xor_asymmetric_memory` and `lvt_asymmetric_memory` replace `PORTS` with `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS`, and have separate `full_*`, `write_*`, and `read_*` ports. Any of the three can be 0, as long as at least two ports can write and at least one can read. For a count of 0, SystemVerilog still makes a port array of two unused elements, `[-1:0]`; [`xor_memory`](rtl/xor_memory.sv) shows how to connect them.
 
+The three main designs also have a `PIPELINED` parameter, which is off by default. It adds registers for higher clock speeds, and read data then comes out after 2 cycles. The `*_pipelined` modules are wrappers that set it, with only full ports.
+
 | Module | Backing Storage | Read Latency | Notes |
 | --- | --- | --- | --- |
 | [`xor_memory`](rtl/xor_memory.sv) | `xor_asymmetric_memory` | 1 cycle | Wrapper for `xor_asymmetric_memory` with only full ports (`PORTS²` RAMs) |
 | [`xor_asymmetric_memory`](rtl/xor_asymmetric_memory.sv) | `simple_dual_port_memory_wrapper` (`USE_XPM=0`) or `simple_dual_port_memory_xilinx` (`USE_XPM=1`) | 1 cycle | Any mix of `FULL_PORTS`, `WRITE_PORTS`, and `READ_PORTS` (`(W + F)(W + F + R) - W` RAMs); buffered write with same-cycle write forwarding |
-| [`xor_bram_memory_pipelined`](rtl/xor_bram_memory_pipelined.sv) | `simple_dual_port_memory_wrapper` / `simple_dual_port_memory_xilinx` | 2 cycles | Registered output stage for BRAM timing closure |
+| [`xor_bram_memory_pipelined`](rtl/xor_bram_memory_pipelined.sv) | `xor_asymmetric_memory` | 2 cycles | Wrapper for `xor_asymmetric_memory` with only full ports and `PIPELINED=1`, which registers the outputs |
 | [`xor_distributed_memory`](rtl/xor_distributed_memory.sv) | `simple_distributed_ram` | 0 cycles (comb.) | Synchronous write, combinational read |
-| [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `simple_distributed_ram` | 2 cycles | Pipelined read/write path; [writes take an extra cycle](#read-and-write-rules) |
+| [`xor_distributed_memory_pipelined`](rtl/xor_distributed_memory_pipelined.sv) | `xor_distributed_memory` | 2 cycles | Wrapper for `xor_distributed_memory` with `PIPELINED=1`; [writes take an extra cycle](#read-and-write-rules) |
 | [`lvt_memory`](rtl/lvt_memory.sv) | `lvt_asymmetric_memory` | 1 cycle | Wrapper for `lvt_asymmetric_memory` with only full ports (`PORTS*(PORTS-1)/2` data BRAMs) |
 | [`lvt_asymmetric_memory`](rtl/lvt_asymmetric_memory.sv) | `dual_port_memory` + `simple_dual_port_memory`, XOR-based LVT in `simple_distributed_ram` | 1 cycle | Same ports as `xor_asymmetric_memory` with fewer BRAMs (`F(F - 1)/2 + FW + R(F + W)`) but more LUTs for the LVT |
-| [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `dual_port_memory` + `xor_distributed_memory_pipelined` | 2 cycles | Pipelined LVT + registered bank outputs; [writes take an extra cycle](#read-and-write-rules) |
+| [`lvt_memory_pipelined`](rtl/lvt_memory_pipelined.sv) | `lvt_asymmetric_memory` | 2 cycles | Wrapper for `lvt_asymmetric_memory` with only full ports and `PIPELINED=1`; [writes take an extra cycle](#read-and-write-rules) |
 
 ### Read and Write Rules
 
 - A read returns the value from before any write in the same cycle.
 - Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, and an LVT memory can return different values on different ports. The next write to that address repairs it.
-- In `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`, a write takes an extra cycle. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
+- With `PIPELINED=1`, `xor_distributed_memory` and `lvt_asymmetric_memory` take an extra cycle to write, and so do their wrappers `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
 
 ### Supporting Primitives & Synthesis Wrappers
 

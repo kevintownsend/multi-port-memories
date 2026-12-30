@@ -3,7 +3,8 @@ module lvt_asymmetric_memory #(
   parameter DEPTH = 256,
   parameter FULL_PORTS = 2,
   parameter WRITE_PORTS = 2,
-  parameter READ_PORTS = 2
+  parameter READ_PORTS = 2,
+  parameter bit PIPELINED = 0
 ) (
   input  logic                     clk,
   input  logic [$clog2(DEPTH)-1:0] full_addr[FULL_PORTS-1:0],
@@ -66,6 +67,10 @@ module lvt_asymmetric_memory #(
 
   genvar gi, gj;
 
+  // Entry [p][w] is what port p reads when writer w wrote the address last. PIPELINED registers bank_data.
+  logic [WIDTH-1:0] bank_output[NUM_PORTS-1:0][NUM_WRITERS-1:0];
+  logic [WIDTH-1:0] bank_data[NUM_PORTS-1:0][NUM_WRITERS-1:0];
+
   // Live value table: the index of the last writer of each address, kept as an XOR memory in
   // distributed RAM with a row per writer and a column per port. Read-only ports have no row.
   // Write-only ports have no table output, so their diagonal RAM (gi == gj) is omitted.
@@ -75,6 +80,14 @@ module lvt_asymmetric_memory #(
   logic [INDEX_WIDTH-1:0] full_index_buffered[FULL_PORTS-1:0];
   logic [INDEX_WIDTH-1:0] read_index[READ_PORTS-1:0];
   logic [INDEX_WIDTH-1:0] read_index_buffered[READ_PORTS-1:0];
+
+  // The table's write signals, each full port's own table output, and the read-only ports' index. PIPELINED
+  // registers all of them.
+  logic [$clog2(DEPTH)-1:0] row_addr[NUM_WRITERS-1:0];
+  logic                     row_en[NUM_WRITERS-1:0];
+  logic [INDEX_WIDTH-1:0]   row_partial_xor[NUM_WRITERS-1:0];
+  logic [INDEX_WIDTH-1:0]   row_table_output[FULL_PORTS-1:0];
+  logic [INDEX_WIDTH-1:0]   read_index_delayed[READ_PORTS-1:0];
 
   generate
     for (gi = 0; gi < NUM_WRITERS; gi++) begin : gen_table_row
@@ -87,9 +100,9 @@ module lvt_asymmetric_memory #(
             .DEPTH(DEPTH)
           ) table_ram (
             .clk(clk),
-            .addr_d(addr[gi]),
-            .d(INDEX_WIDTH'(gi) ^ table_partial_xor[gi]),
-            .en(en[gi]),
+            .addr_d(row_addr[gi]),
+            .d(INDEX_WIDTH'(gi) ^ row_partial_xor[gi]),
+            .en(row_en[gi]),
             .addr_q(addr[gj]),
             .q(table_output[gi][gj])
           );
@@ -108,7 +121,7 @@ module lvt_asymmetric_memory #(
       end
     end
     for (int f = 0; f < FULL_PORTS; f++) begin
-      full_index[f] = table_partial_xor[f] ^ table_output[f][f];
+      full_index[f] = row_partial_xor[f] ^ row_table_output[f];
     end
     for (int r = 0; r < READ_PORTS; r++) begin
       read_index[r] = '0;
@@ -118,17 +131,47 @@ module lvt_asymmetric_memory #(
     end
   end
 
+  // PIPELINED adds a register stage to the table and one to the bank outputs, which adds a cycle to reads.
+  // The table is then written one cycle later than the banks.
+  generate
+    if (PIPELINED) begin : gen_pipelined_table
+      always_ff @(posedge clk) begin
+        for (int i = 0; i < NUM_WRITERS; i++) begin
+          row_addr[i] <= addr[i];
+        end
+        row_en <= en;
+        row_partial_xor <= table_partial_xor;
+        for (int f = 0; f < FULL_PORTS; f++) begin
+          row_table_output[f] <= table_output[f][f];
+        end
+        read_index_delayed <= read_index;
+        bank_data <= bank_output;
+      end
+    end else begin : gen_table
+      always_comb begin
+        for (int i = 0; i < NUM_WRITERS; i++) begin
+          row_addr[i] = addr[i];
+        end
+        row_en = en;
+        row_partial_xor = table_partial_xor;
+        for (int f = 0; f < FULL_PORTS; f++) begin
+          row_table_output[f] = table_output[f][f];
+        end
+        read_index_delayed = read_index;
+        bank_data = bank_output;
+      end
+    end
+  endgenerate
+
   always_ff @(posedge clk) begin
     full_index_buffered <= full_index;
-    read_index_buffered <= read_index;
+    read_index_buffered <= read_index_delayed;
   end
 
   // Data banks, F(F - 1)/2 + FW + R(F + W) in total:
   //   F(F - 1)/2  true dual-port, one shared by each pair of full ports
   //   FW          true dual-port, one per full port and write-only port
   //   R(F + W)    simple dual-port, one per read-only port and writer
-  // Entry [p][w] of the outputs is what port p reads when writer w wrote the address last.
-  logic [WIDTH-1:0] bank_output[NUM_PORTS-1:0][NUM_WRITERS-1:0];
 
   // Vivado's simulator sometimes never updates the outputs if the always_comb below sets them directly
   // and the design has this module both inside a wrapper and on its own.
@@ -209,13 +252,13 @@ module lvt_asymmetric_memory #(
     for (int f = 0; f < FULL_PORTS; f++) begin
       if (full_index_buffered[f] == INDEX_WIDTH'(f)) begin
         // A full port writes all of its banks, so any of them holds its own last write.
-        full_result[f] = bank_output[f][(f == 0) ? 1 : f - 1];
+        full_result[f] = bank_data[f][(f == 0) ? 1 : f - 1];
       end else begin
-        full_result[f] = bank_output[f][full_index_buffered[f]];
+        full_result[f] = bank_data[f][full_index_buffered[f]];
       end
     end
     for (int r = 0; r < READ_PORTS; r++) begin
-      read_result[r] = bank_output[NUM_WRITERS+r][read_index_buffered[r]];
+      read_result[r] = bank_data[NUM_WRITERS+r][read_index_buffered[r]];
     end
   end
 

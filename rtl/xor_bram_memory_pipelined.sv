@@ -14,75 +14,39 @@ module xor_bram_memory_pipelined #(
   if (PORTS < 2) begin : gen_check_ports
     $error("PORTS (%0d) must be at least 2", PORTS);
   end
-  if (DEPTH < 2) begin : gen_check_depth
-    $error("DEPTH (%0d) must be at least 2", DEPTH);
-  end
-  if (WIDTH < 1) begin : gen_check_width
-    $error("WIDTH (%0d) must be at least 1", WIDTH);
-  end
 
-  logic [$clog2(DEPTH)-1:0] addr_buffered[PORTS-1:0];
-  logic [WIDTH-1:0]         d_buffered[PORTS-1:0];
-  logic                     en_buffered[PORTS-1:0];
+  // This is xor_asymmetric_memory with PIPELINED set and only full ports. Its write-only and read-only ports
+  // still need connections: for 0 ports, SystemVerilog makes them [-1:0] arrays of two unused elements.
+  logic [$clog2(DEPTH)-1:0] no_addr[-1:0];
+  logic [WIDTH-1:0]         no_d[-1:0];
+  logic                     no_en[-1:0];
+  /* verilator lint_off UNUSEDSIGNAL */
+  logic [WIDTH-1:0]         no_q[-1:0];
+  /* verilator lint_on UNUSEDSIGNAL */
 
-  always_ff @(posedge clk) begin
-    addr_buffered <= addr;
-    d_buffered <= d;
-    en_buffered <= en;
-  end
+  assign no_addr = '{default: '0};
+  assign no_d = '{default: '0};
+  assign no_en = '{default: '0};
 
-  logic [WIDTH-1:0] ram_output[PORTS-1:0][PORTS-1:0];
-  logic [WIDTH-1:0] partial_xor_input[PORTS-1:0];
-
-  always_comb begin
-    for (int i = 0; i < PORTS; i = i + 1) begin
-      partial_xor_input[i] = '0;
-      for (int j = 0; j < PORTS; j = j + 1) begin
-        if (i != j) begin
-          partial_xor_input[i] = partial_xor_input[i] ^ ram_output[j][i];
-        end
-      end
-    end
-  end
-
-  always_ff @(posedge clk) begin
-    for (int i = 0; i < PORTS; i = i + 1) begin
-      q[i] <= partial_xor_input[i] ^ ram_output[i][i];
-    end
-  end
-
-  genvar gi, gj;
-  generate
-    for (gi = 0; gi < PORTS; gi = gi + 1) begin : y_genblock
-      for (gj = 0; gj < PORTS; gj = gj + 1) begin : x_genblock
-        if (USE_XPM) begin : gen_xpm_ram
-          simple_dual_port_memory_xilinx #(
-            .WIDTH(WIDTH),
-            .DEPTH(DEPTH),
-            .WRITE_FIRST(1)
-          ) gen_ram (
-            .clk(clk),
-            .addr_d(addr_buffered[gi]),
-            .d(d_buffered[gi] ^ partial_xor_input[gi]),
-            .en(en_buffered[gi]),
-            .addr_q(addr[gj]),
-            .q(ram_output[gi][gj])
-          );
-        end else begin : gen_generic_ram
-          simple_dual_port_memory_wrapper #(
-            .WIDTH(WIDTH),
-            .DEPTH(DEPTH)
-          ) gen_ram (
-            .clk(clk),
-            .addr_d(addr_buffered[gi]),
-            .d(d_buffered[gi] ^ partial_xor_input[gi]),
-            .en(en_buffered[gi]),
-            .addr_q(addr[gj]),
-            .q(ram_output[gi][gj])
-          );
-        end
-      end
-    end
-  endgenerate
+  xor_asymmetric_memory #(
+    .WIDTH(WIDTH),
+    .DEPTH(DEPTH),
+    .FULL_PORTS(PORTS),
+    .WRITE_PORTS(0),
+    .READ_PORTS(0),
+    .USE_XPM(USE_XPM),
+    .PIPELINED(1)
+  ) mem (
+    .clk(clk),
+    .full_addr(addr),
+    .full_d(d),
+    .full_en(en),
+    .full_q(q),
+    .write_addr(no_addr),
+    .write_d(no_d),
+    .write_en(no_en),
+    .read_addr(no_addr),
+    .read_q(no_q)
+  );
 
 endmodule  // xor_bram_memory_pipelined
