@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-port memories for FPGAs</title>
 <meta name="description" content="Four ways to build an FPGA memory with more than two ports: banking, multi-pumping, live value tables and XOR, with a calculator that compares what they cost.">
+<link rel="canonical" href="https://krtownsend.com/multi-port-memories/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Multi-port memories for FPGAs">
+<meta property="og:description" content="Four ways to build an FPGA memory with more than two ports: banking, multi-pumping, live value tables and XOR, with a calculator that compares what they cost.">
+<meta property="og:url" content="https://krtownsend.com/multi-port-memories/">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -71,6 +77,20 @@
   <noscript>This calculator needs JavaScript.</noscript>
 </figure>
 
+<h3>Measured with 8 full ports</h3>
+<p>Copies are not the whole cost. These are the four designs in this guide’s <a href="https://github.com/kevintownsend/multi-port-memories">SystemVerilog project</a>:</p>
+<div class="scroll"><table class="data">
+  <caption>8 full ports, 32 bits × 1024 words. Vivado place and route for a Kintex UltraScale+ KU3P, whose block RAMs run at up to 718 MHz in this mode. The LVT and XOR memories have extra registers for higher clock speeds.</caption>
+  <thead><tr><th scope="col">Design</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th><th scope="col">Top speed of your logic</th><th scope="col">Reads take</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><a href="banking.html">Banking</a></th><td>4</td><td>4,004</td><td>718 MHz</td><td>13+ cycles</td></tr>
+    <tr><th scope="row"><a href="multipumping.html">Multi-pumping, 4×</a></th><td>1</td><td>520</td><td>180 MHz</td><td>3 cycles</td></tr>
+    <tr><th scope="row"><a href="lvt.html">Live value table</a></th><td>28</td><td>5,558</td><td>718 MHz</td><td>2 cycles</td></tr>
+    <tr><th scope="row"><a href="xor.html">XOR</a></th><td>64</td><td>2,048</td><td>383 MHz</td><td>2 cycles</td></tr>
+  </tbody>
+</table></div>
+<p>Banking uses four block RAMs here because each of its four banks takes at least one. They have room for four times as many words. If every port asks for a random address in every cycle, this banked memory accepts 94% of the reads right away. The other designs never make a port wait.</p>
+
 <h2>Which one should you use?</h2>
 <p>Ask these questions in order:</p>
 <ol>
@@ -81,13 +101,14 @@
 <p>You can also combine them. <a href="multipumping.html">Pumping the banks of a live value table</a> at 2× takes eight full ports from 28 copies to 6.</p>
 
 <h2>Code and sources</h2>
-<p>The <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project has all four designs in SystemVerilog. Its LVT and XOR memories each come in two versions: one with full ports only, and one that mixes all three port types. It has one multi-pumped memory and one banked memory, and <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> has more banked ones. Each page lists the papers behind its design.</p>
+<p>The <a href="https://github.com/kevintownsend/multi-port-memories">multi-port-memories</a> project has all four designs in SystemVerilog. Its LVT and XOR memories each come in two versions: one with full ports only, and one that mixes all three port types. It has one multi-pumped memory and one banked memory, and <a href="https://github.com/kevintownsend/banked-mpm">banked-mpm</a> has more banked ones. Each page lists the papers behind its design.</p>
 <ul class="refs">
-  <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Describes the XOR memories in xor-lvt-mpm, and its LVT with full ports.</li>
+  <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Describes the project’s XOR memories, and its LVT with full ports.</li>
   <li>T. Verbeure, <a href="https://tomverbeure.github.io/2019/08/03/Multiport-Memories.html">Building Multiport Memories with Block RAMs</a>, 2019. Another introduction to these methods, with an XOR memory in SpinalHDL.</li>
   <li>C. E. LaForest, <a href="https://fpgacpu.ca/multiport/index.html">Multi-Ported Memories for FPGAs (and ASICs too)</a>. An annotated list of research papers.</li>
 </ul>
 </main>
+<footer>By <a href="https://krtownsend.com/">Kevin Townsend</a>. The code and these pages are on <a href="https://github.com/kevintownsend/multi-port-memories">GitHub</a>. Found a mistake? <a href="https://github.com/kevintownsend/multi-port-memories/issues">Open an issue</a>.</footer>
 <script src="common.js"></script>
 <script src="index.js"></script>
 </body>

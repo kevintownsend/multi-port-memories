@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-pumping: multi-port memory for FPGAs</title>
 <meta name="description" content="How clocking a block RAM faster than your logic gives it more read and write ports, with a step-through example and a calculator.">
+<link rel="canonical" href="https://krtownsend.com/multi-port-memories/multipumping.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Multi-pumping: multi-port memory for FPGAs">
+<meta property="og:description" content="How clocking a block RAM faster than your logic gives it more read and write ports, with a step-through example and a calculator.">
+<meta property="og:url" content="https://krtownsend.com/multi-port-memories/multipumping.html">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -79,7 +85,7 @@
 <p><strong>Careful clocking.</strong> The two clocks need to come from the same PLL or clock manager, so their edges line up. Signals that cross between them may have only one fast cycle to arrive, so these paths are often the hardest to meet.</p>
 
 <h3>Measured</h3>
-<p>Here is one pumped block RAM next to an <a href="lvt.html">LVT</a> and an <a href="xor.html">XOR</a> memory with the same ports, all from the <a href="https://github.com/kevintownsend/xor-lvt-mpm">xor-lvt-mpm</a> project:</p>
+<p>Here is one pumped block RAM next to an <a href="lvt.html">LVT</a> and an <a href="xor.html">XOR</a> memory with the same ports, all from the <a href="https://github.com/kevintownsend/multi-port-memories">multi-port-memories</a> project:</p>
 <div class="scroll"><table class="data">
   <caption>32 bits × 1024 words, full ports only. Vivado place and route for a Kintex UltraScale+ KU3P, whose block RAMs run at up to 718 MHz in this mode. The LVT and XOR memories have extra registers for higher clock speeds.</caption>
   <thead><tr><th scope="col">Design</th><th scope="col">36 Kb block RAMs</th><th scope="col">LUTs</th><th scope="col">Top speed of your logic</th></tr></thead>
@@ -109,13 +115,14 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p>SystemVerilog version: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/multi_pumped_memory.sv"><code>multi_pumped_memory.sv</code></a> is one bank with three or more full ports. A read always returns the old value, using the cheaper way above. The combination with a live value table is explained here but not built.</p>
+<p>SystemVerilog version: <a href="https://github.com/kevintownsend/multi-port-memories/blob/main/rtl/multi_pumped_memory.sv"><code>multi_pumped_memory.sv</code></a> is one bank with three or more full ports. A read always returns the old value, using the cheaper way above. The combination with a live value table is explained here but not built.</p>
 <ul class="refs">
   <li>C. E. LaForest and J. G. Steffan, <a href="https://doi.org/10.1145/1723112.1723122">Efficient Multi-Ported Memories for FPGAs</a>, FPGA 2010. Describes doing pairs of reads and then pairs of writes on a true dual-port block RAM, and measures pumping a whole LVT memory.</li>
   <li>C. E. LaForest et al., <a href="https://doi.org/10.1145/2629629">Composing Multi-Ported Memories on FPGAs</a>, ACM TRETS 2014. Suggests, as future work, pumping only the block RAMs inside LVT and XOR memories.</li>
   <li>J. Choi et al., <a href="https://doi.org/10.1109/FCCM.2012.13">Impact of Cache Architecture and Interface on Performance and Area of FPGA-Based Processor/Parallel-Accelerator Systems</a>, FCCM 2012. Builds multi-ported caches with double-pumped block RAMs.</li>
 </ul>
 </main>
+<footer>By <a href="https://krtownsend.com/">Kevin Townsend</a>. The code and these pages are on <a href="https://github.com/kevintownsend/multi-port-memories">GitHub</a>. Found a mistake? <a href="https://github.com/kevintownsend/multi-port-memories/issues">Open an issue</a>.</footer>
 <script src="common.js"></script>
 <script src="multipumping.js"></script>
 </body>

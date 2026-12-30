@@ -1,6 +1,6 @@
 CAPI=2:
-name: kevintownsend:memory:xor-lvt-mpm:1.0.0
-description: Parameterizable multi-ported FPGA memories using bidirectional XOR and Live Value Table (LVT) architectures
+name: kevintownsend:memory:multi-port-memories:1.0.0
+description: Parameterizable multi-port memories for FPGAs using XOR, live value tables (LVT), multi-pumping and banking
 
 filesets:
   rtl:

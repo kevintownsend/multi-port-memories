@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XOR memories: multi-port memory for FPGAs</title>
 <meta name="description" content="How XOR turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<link rel="canonical" href="https://krtownsend.com/multi-port-memories/xor.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="XOR memories: multi-port memory for FPGAs">
+<meta property="og:description" content="How XOR turns two-port block RAMs into a memory with many read and write ports, with a step-through example and a bank calculator.">
+<meta property="og:url" content="https://krtownsend.com/multi-port-memories/xor.html">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -89,13 +95,14 @@
 </ul>
 
 <h2>Code and sources</h2>
-<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/xor_memory.sv"><code>xor_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/xor-lvt-mpm/blob/main/rtl/xor_asymmetric_memory.sv"><code>xor_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
+<p>SystemVerilog versions: <a href="https://github.com/kevintownsend/multi-port-memories/blob/main/rtl/xor_memory.sv"><code>xor_memory.sv</code></a> has only full ports, and <a href="https://github.com/kevintownsend/multi-port-memories/blob/main/rtl/xor_asymmetric_memory.sv"><code>xor_asymmetric_memory.sv</code></a> mixes full, write-only and read-only ports.</p>
 <ul class="refs">
   <li>C. E. LaForest, M. G. Liu, E. R. Rapati and J. G. Steffan, <a href="https://doi.org/10.1145/2145694.2145730">Multi-Ported Memories for FPGAs via XOR</a>, FPGA 2012. Introduced the XOR design, with separate read and write ports.</li>
   <li>C. E. LaForest et al., <a href="https://doi.org/10.1145/2629629">Composing Multi-Ported Memories on FPGAs</a>, ACM TRETS 2014. Compares XOR and LVT memories.</li>
   <li>K. Townsend, <a href="https://doi.org/10.1145/3748173.3779548">Multi-Port Memory with Bidirectional Ports for FPGAs Using XOR and LVT Methods</a>, FPGA 2026. Extended XOR memories to any mix of full, write-only and read-only ports.</li>
 </ul>
 </main>
+<footer>By <a href="https://krtownsend.com/">Kevin Townsend</a>. The code and these pages are on <a href="https://github.com/kevintownsend/multi-port-memories">GitHub</a>. Found a mistake? <a href="https://github.com/kevintownsend/multi-port-memories/issues">Open an issue</a>.</footer>
 <script src="common.js"></script>
 <script src="xor.js"></script>
 </body>

@@ -1,4 +1,4 @@
-# Non-project out-of-context Vivado synthesis script for xor-lvt-mpm
+# Non-project out-of-context Vivado synthesis script for multi-port-memories
 # Usage:
 #   vivado -mode batch -nojournal -nolog -source syn/synth.tcl \
 #     -tclargs <top> <part> <width> <depth> <ports> <clk_ns> <out_dir> [use_xpm] [run_impl]

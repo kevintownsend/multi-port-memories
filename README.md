@@ -1,10 +1,12 @@
-# XOR and LVT Multi-Port Memory (`xor-lvt-mpm`)
+# Multi-Port Memories for FPGAs
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-Parameterized multi-port memory architectures in SystemVerilog using bidirectional XOR banks and Live Value Tables (LVT), targeting FPGA block RAM (BRAM) and distributed LUT RAM primitives.
+Parameterized multi-port memories in SystemVerilog for FPGA block RAM (BRAM) and LUT RAM, built in four ways: XOR, live value tables (LVT), multi-pumping, and banking.
 
-> **Relationship to the FPGA '26 paper:** This repository continues the code from [`mpm`](https://github.com/kevintownsend/mpm), the repository cited by the paper below. `mpm` stays as the paper's companion, with the code as published under its [`fpga26`](https://github.com/kevintownsend/mpm/tree/fpga26) tag. Development happens here, so this code is not tied to reproducing the paper's exact implementation.
+New to these methods? The [interactive guide](https://krtownsend.com/multi-port-memories/) steps through each one and compares what they cost.
+
+> **Relationship to the FPGA '26 paper:** This repository (formerly `xor-lvt-mpm`) continues the code from [`mpm`](https://github.com/kevintownsend/mpm), the repository cited by the paper below. `mpm` stays as the paper's companion, with the code as published under its [`fpga26`](https://github.com/kevintownsend/mpm/tree/fpga26) tag. Development happens here, so this code is not tied to reproducing the paper's exact implementation.
 
 ## Scope
 
@@ -28,7 +30,7 @@ A new design has to meet all three of these:
 2. **It is more than a variation.** If it differs from a design here by one choice, such as an extra pipeline stage, it becomes a parameter of that design.
 3. **It is tested like the rest.** It has a self-checking testbench, passes the lint and synthesis checks in CI, and documents what happens when two ports use the same address.
 
-Combinations, such as an LVT with multi-pumped BRAMs, are explained but not built. The pages in [`site/`](site/) show how the methods work and what they cost.
+Combinations, such as an LVT with multi-pumped BRAMs, are explained but not built. The [guide](https://krtownsend.com/multi-port-memories/) shows how the methods work and what they cost. Its pages are in [`site/`](site/).
 
 ### Two kinds of memory
 
@@ -254,16 +256,16 @@ make synth SYNTH_TOP=xor_asymmetric_memory SYNTH_PORTS=2f2w2r  # 2 full, 2 write
 
 By default, [`syn/synth.tcl`](syn/synth.tcl) targets `xcvu47p-fsvh2892-3-e` (the paper's VU47P-3 benchmark part) and automatically falls back to `xc7a200tiffg1156-1L` if UltraScale+ parts are not installed locally. See [`syn/README.md`](syn/README.md) for all CLI arguments, wrapper details, and output reports (`utilization.rpt`, `timing_summary.rpt`, `summary.txt`).
 
-### FuseSoC IP Core ([`xor-lvt-mpm.core`](xor-lvt-mpm.core))
+### FuseSoC IP Core ([`multi-port-memories.core`](multi-port-memories.core))
 
 Register the local library and run Verilator lint, simulation, or Vivado/Yosys synthesis via FuseSoC:
 
 ```sh
-fusesoc library add xor-lvt-mpm .
-fusesoc run --target=lint xor-lvt-mpm
-fusesoc run --target=sim xor-lvt-mpm
-fusesoc run --target=synth xor-lvt-mpm        # Vivado
-fusesoc run --target=synth_yosys xor-lvt-mpm  # sv2v + Yosys
+fusesoc library add multi-port-memories .
+fusesoc run --target=lint multi-port-memories
+fusesoc run --target=sim multi-port-memories
+fusesoc run --target=synth multi-port-memories        # Vivado
+fusesoc run --target=synth_yosys multi-port-memories  # sv2v + Yosys
 ```
 
 ## Citing
@@ -275,5 +277,5 @@ If you use this code in research, please cite the FPGA '26 paper. GitHub's **Cit
 To contribute, please file an issue or open a pull request on GitHub:
 
 ```sh
-git clone https://github.com/kevintownsend/xor-lvt-mpm.git
+git clone https://github.com/kevintownsend/multi-port-memories.git
 ```
