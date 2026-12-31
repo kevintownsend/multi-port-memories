@@ -43,6 +43,10 @@ make synth SYNTH_TOP=xor_bram_memory_pipelined_syn SYNTH_PORTS=16 SYNTH_WIDTH=32
 
 # Asymmetric memory with 4 full, 2 write-only, and 2 read-only ports
 make synth SYNTH_TOP=xor_asymmetric_memory SYNTH_PORTS=4f2w2r
+
+# LUT RAM XOR memory and the same memory in registers, after place and route
+MPM_RUN_IMPL=1 make synth SYNTH_TOP=xor_distributed_memory SYNTH_PORTS=2 SYNTH_DEPTH=32 SYNTH_PART=xcku3p-ffva676-3-e
+MPM_RUN_IMPL=1 make synth SYNTH_TOP=register_memory SYNTH_PORTS=2 SYNTH_DEPTH=32 SYNTH_PART=xcku3p-ffva676-3-e
 ```
 
 Variables supported by `make synth`: `SYNTH_TOP`, `SYNTH_PART`, `SYNTH_WIDTH`, `SYNTH_DEPTH`, `SYNTH_PORTS`, `SYNTH_CLK_NS`, `USE_XPM`, and `SYNTH_OUT_DIR`.
@@ -65,3 +69,7 @@ Multi-port designs with `PORTS >= 16` exceed physical FPGA I/O pin counts if syn
 - [`lvt_memory_syn_pipelined.sv`](lvt_memory_syn_pipelined.sv): Wraps `lvt_memory_pipelined`
 - [`xor_bram_memory_pipelined_syn.sv`](xor_bram_memory_pipelined_syn.sv): Wraps `xor_bram_memory_pipelined` (exposes `USE_XPM`)
 - [`xor_distributed_memory_syn.sv`](xor_distributed_memory_syn.sv): Wraps `xor_distributed_memory`
+
+## Register Baseline (`register_memory.sv`)
+
+[`register_memory.sv`](register_memory.sv) is the same memory as `xor_distributed_memory`, built from registers and multiplexers. It is only here to [compare the XOR memory with](../README.md#xor-in-lut-ram), so it is not part of the library in `rtl/`.

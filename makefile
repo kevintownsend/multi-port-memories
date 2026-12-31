@@ -15,6 +15,7 @@ TBS := \
 SYN_TOPS := \
 	lvt_memory_syn \
 	lvt_memory_syn_pipelined \
+	register_memory \
 	xor_bram_memory_pipelined_syn \
 	xor_distributed_memory_syn
 

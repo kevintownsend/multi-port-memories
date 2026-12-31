@@ -106,6 +106,21 @@ The three main XOR and LVT designs also have a `PIPELINED` parameter, which is o
 - Two ports must not write the same address in the same cycle. An XOR memory then stores a mix of the old and new values, an LVT memory can return different values on different ports, and the block RAM in a multi-pumped memory can store anything. The next write to that address repairs it.
 - With `PIPELINED=1`, `xor_distributed_memory` and `lvt_asymmetric_memory` take an extra cycle to write, and so do their wrappers `xor_distributed_memory_pipelined` and `lvt_memory_pipelined`. In the cycle after a write, reading the same address can still return the old value, and a *different* port must not write the same address. Doing so corrupts that address until the next write to it.
 
+### XOR in LUT RAM
+
+[`xor_distributed_memory`](rtl/xor_distributed_memory.sv) suits small memories, and memories that have to return read data in the same cycle, which block RAM cannot do. LUT RAM has only one write port, so the usual way to get a second one is to build the memory from registers and multiplexers. The XOR memory takes far less area:
+
+| 2 full ports | LUTs | Registers |
+| --- | --- | --- |
+| **32 bits × 32** | | |
+| `xor_distributed_memory` | 136 | 0 |
+| Registers | 1,604 | 1,024 |
+| **32 bits × 64** | | |
+| `xor_distributed_memory` | 208 | 0 |
+| Registers | 2,335 | 2,048 |
+
+*Vivado 2026.2 on a Kintex UltraScale+ KU3P-3, after place and route (`make synth` with `MPM_RUN_IMPL=1`). The register version is [`syn/register_memory.sv`](syn/register_memory.sv). Clock speed is left out because reads are combinational, so it depends on the logic around the memory.*
+
 ### Multi-Pumped Memory
 
 [`multi_pumped_memory`](rtl/multi_pumped_memory.sv) stores the data only once, in one dual-port memory that runs on a faster clock, `clk_mem`. In every cycle of `clk`, its two sides take turns: they first serve ports 0 and 1, then ports 2 and 3, and so on. From the outside it works like the memories above, with the same [read and write rules](#read-and-write-rules).
