@@ -35,6 +35,7 @@ filesets:
     files:
       - syn/lvt_memory_syn.sv
       - syn/lvt_memory_syn_pipelined.sv
+      - syn/register_memory.sv
       - syn/xor_bram_memory_pipelined_syn.sv
       - syn/xor_distributed_memory_syn.sv
     file_type: systemVerilogSource
