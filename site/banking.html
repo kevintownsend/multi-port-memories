@@ -93,7 +93,7 @@
   <li><strong>Queues make the difference.</strong> If everyone waited, 8 accesses to 8 single-port banks would take 2.6 cycles on average (try it in the calculator above). That is less than 40% of the peak rate. With queues, the crossbar reaches 96%.</li>
   <li><strong>Dual-port banks save both logic and waiting.</strong> The ports split into two groups of four, and each group needs only a half-size network.</li>
   <li><strong>The omega network needs less logic, but serves less.</strong> It gives each port a turn at each bank in a fixed rotation. A port that keeps going back to one bank gets 1 turn in 8, or 1 in 4 with dual-port banks, even if nobody else wants that bank. The crossbars serve that pattern in full.</li>
-  <li><strong>The data itself fills 8 block RAMs.</strong> The omega designs’ queues take the other 12, which matters less as the memory grows. By the formulas on their pages, an <a href="lvt.html">LVT</a> would need 224 block RAMs for this memory, and <a href="xor.html">XOR</a> 512.</li>
+  <li><strong>The data itself fills 8 block RAMs.</strong> The omega designs’ queues, stored as <a href="https://krtownsend.com/linked_list_fifo/">linked lists</a>, take the other 12, which matters less as the memory grows. By the formulas on their pages, an <a href="lvt.html">LVT</a> would need 224 block RAMs for this memory, and <a href="xor.html">XOR</a> 512.</li>
 </ul>
 
 <h2>When two ports use the same address</h2>
